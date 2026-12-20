@@ -3,7 +3,7 @@
     <header class="terminal-header">
       <div class="brand"><span class="brand-mark">AI</span><div><strong>期货 AI 交易终端</strong><small>FUTURES INTELLIGENCE WORKSTATION</small></div></div>
       <nav class="module-nav" aria-label="终端功能">
-        <button v-for="item in modules" :key="item.id" :class="{ active: activeModule === item.id }" @click="activeModule = item.id">{{ item.label }}</button>
+        <button v-for="item in modules" :key="item.id" :class="{ active: activeModule === item.id }" @click="goTo(item.id)">{{ item.label }}</button>
       </nav>
       <div class="header-status"><i :class="{ offline: requestError }" />{{ requestError ? '行情暂不可用' : '行情连接正常' }}<time>{{ updatedAt }}</time></div>
     </header>
@@ -48,9 +48,9 @@
       <section v-else class="module-page panel">
         <div class="module-hero"><span>{{ activeItem?.id }}</span><div><h1>{{ activeItem?.label }}</h1><p>{{ activeItem?.description }}</p></div><button class="refresh" @click="loadQuotes">刷新基础行情</button></div>
         <div class="module-layout">
-          <article class="module-card"><h2>{{ activeItem?.source }}</h2><p>{{ activeItem?.ready ? '本终端已接入当前行情快照，可用于查看品种、涨跌幅和短线变化。' : '该模块需要文档约定的专用数据源与计算任务；当前仅保留终端入口，不展示推测结果。' }}</p><div class="module-stat"><b>{{ activeItem?.ready ? domestic.length : '待接入' }}</b><span>{{ activeItem?.ready ? '当前国内行情合约' : '数据计算状态' }}</span></div></article>
-          <article class="module-card"><h2>当前行情候选</h2><div v-for="quote in movers.slice(0, 6)" :key="quote.contractCode" class="scan-row"><span><b>{{ quote.contractName || quote.contractCode }}</b><small>{{ quote.contractCode }}</small></span><strong :class="trendClass(quote.pxChangeRate)">{{ percent(quote.pxChangeRate) }}</strong></div></article>
-          <article class="module-card method"><h2>展示口径</h2><p>{{ activeItem?.method }}</p><small>数据期：{{ updatedAt }}。研究观察，不构成交易信号。</small></article>
+          <article class="module-card"><h2>{{ activeItem?.source }}</h2><p>{{ activeItem?.ready ? '本终端已接入当前行情快照，可用于查看品种、涨跌幅和短线变化。' : '该页面已作为独立终端路由建立；在专用采集与计算任务接入前，不会显示推测结果。' }}</p><div class="module-stat"><b>{{ activeItem?.ready ? domestic.length : '待接入' }}</b><span>{{ activeItem?.ready ? '当前国内行情合约' : '专用数据计算状态' }}</span></div></article>
+          <article class="module-card"><h2>{{ activeItem?.tableTitle || '当前行情候选' }}</h2><div v-for="quote in movers.slice(0, 6)" :key="quote.contractCode" class="scan-row"><span><b>{{ quote.contractName || quote.contractCode }}</b><small>{{ quote.contractCode }}</small></span><strong :class="trendClass(quote.pxChangeRate)">{{ percent(quote.pxChangeRate) }}</strong></div></article>
+          <article class="module-card method"><h2>计算口径</h2><p>{{ activeItem?.method }}</p><small>数据期：{{ updatedAt }}。研究观察，不构成交易信号。</small></article>
         </div>
       </section>
     </section>
@@ -58,29 +58,32 @@
 </template>
 
 <script setup name="FutureTerminal">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { listFutureQuote } from '@/api/future/market'
 import { listFutureRelations } from '@/api/future/relation'
 
 const modules = [
   { id: 'market', label: '行情情报', description: '全市场行情、异动播报、价差与关联监控。', source: '实时行情快照', ready: true, method: '按当前行情接口的最新价、涨跌幅和近 5 分钟变化展示。' },
-  { id: 'breakout', label: '突破形态', description: '识别横盘箱体与有效突破，按形态质量排序。', source: '日线 K 线与箱体识别任务', method: '需按近 60–120 根日线、回测次数、整理天数和量能计算。' },
-  { id: 'capital', label: '沉淀资金', description: '横向比较品种资金流入、流出与板块分布。', source: '持仓、保证金与合约参数', method: '沉淀资金 = 持仓量 × 合约乘数 × 保证金比例 × 价格。' },
-  { id: 'sentiment', label: '市场情绪', description: '市场广度、板块热力与强弱排名。', source: '全市场行情快照', ready: true, method: '当前页面以涨跌家数和平均涨跌幅反映市场广度。' },
-  { id: 'resonance', label: '短线共振', description: '15 / 30 / 60 分钟与日线的多周期方向一致性。', source: '多周期 K 线与共振计算任务', method: '四个周期方向一致为全共振；三同向一中性为准共振。' },
-  { id: 'push', label: '手机推送', description: '信号门槛、冷却去重与移动端预警记录。', source: '信号表与消息网关', method: '全共振且强度达门槛后，按品种和方向进行冷却去重。' },
-  { id: 'spread', label: '内外盘价差', description: '汇率、进口成本和净差的自动折算。', source: '内外盘报价、汇率与成本参数', method: '净差 = 内盘价 −（外盘价 × 汇率 × 单位换算 + 税费 + 运费）。' },
-  { id: 'overlay', label: 'K线叠加', description: '内外盘同图、双轴和比价曲线。', source: '内外盘历史 K 线', method: '按交易日对齐两条序列，以双轴或归一化方式进行对比。' },
-  { id: 'open-data', label: '量价仓', description: '成交量、持仓量与四象限多空主动标签。', source: '交易所成交量和持仓量', method: '按价格和持仓量的涨跌标记增仓上行、减仓上行等四象限。' },
-  { id: 'seat', label: '席位洞察', description: '主力多空席位、净持仓与连续增减仓。', source: '交易所席位持仓排名', method: '按品种聚合同名席位，计算净持仓和连续同向变化。' },
-  { id: 'agri', label: '农产品逻辑', description: '产业链、定价锚与基本面多空因素。', source: '产业链公开数据', method: '以供给、需求、库存及成本变量形成可追溯的基础面结论。' },
-  { id: 'option', label: '期权辅助', description: '末日轮、IV 异动与 Gamma 监控。', source: '期权链与希腊值', method: '筛选临近到期、高杠杆合约，并监控 IV 与 Gamma。' },
-  { id: 'report', label: '研报中心', description: '每日自动归档盘后复盘与资金报告。', source: '各模块结构化结果', method: '收盘后汇总行情、资金、席位和异动结果生成可下载报告。' },
-  { id: 'backtest', label: '历史回测', description: '胜率、盈亏比、夏普和最大连亏验证。', source: '历史 K 线与策略信号', method: '仅用决策时点及之前的数据，并计入手续费和滑点。' },
-  { id: 'ai', label: 'AI 问盘', description: '围绕终端数据和公开资料进行问答。', source: '结构化结果与可引用资料', method: '数据型回答必须引用已计算结果和明确的数据期。' },
-  { id: 'news', label: '资讯中心', description: '按品种、关键词和重要性聚合资讯。', source: '授权公开资讯源', method: '依据关键词给资讯打品种标签并去重排序。' }
+  { id: 'breakout', label: '突破形态', description: '识别横盘箱体与有效突破，按形态质量排序。', source: '日线 K 线与箱体识别任务', tableTitle: '突破候选行情', method: '需按近 60–120 根日线、回测次数、整理天数和量能计算。' },
+  { id: 'capital', label: '沉淀资金', description: '横向比较品种资金流入、流出与板块分布。', source: '持仓、保证金与合约参数', tableTitle: '资金关注品种', method: '沉淀资金 = 持仓量 × 合约乘数 × 保证金比例 × 价格。' },
+  { id: 'sentiment', label: '市场情绪', description: '市场广度、板块热力与强弱排名。', source: '全市场行情快照', tableTitle: '强弱品种排行', ready: true, method: '当前页面以涨跌家数和平均涨跌幅反映市场广度。' },
+  { id: 'resonance', label: '短线共振', description: '15 / 30 / 60 分钟与日线的多周期方向一致性。', source: '多周期 K 线与共振计算任务', tableTitle: '共振观察品种', method: '四个周期方向一致为全共振；三同向一中性为准共振。' },
+  { id: 'push', label: '手机推送', description: '信号门槛、冷却去重与移动端预警记录。', source: '信号表与消息网关', tableTitle: '待推送候选', method: '全共振且强度达门槛后，按品种和方向进行冷却去重。' },
+  { id: 'spread', label: '内外盘价差', description: '汇率、进口成本和净差的自动折算。', source: '内外盘报价、汇率与成本参数', tableTitle: '价差观察品种', method: '净差 = 内盘价 −（外盘价 × 汇率 × 单位换算 + 税费 + 运费）。' },
+  { id: 'overlay', label: 'K线叠加', description: '内外盘同图、双轴和比价曲线。', source: '内外盘历史 K 线', tableTitle: '叠加观察品种', method: '按交易日对齐两条序列，以双轴或归一化方式进行对比。' },
+  { id: 'open-data', label: '量价仓', description: '成交量、持仓量与四象限多空主动标签。', source: '交易所成交量和持仓量', tableTitle: '量价异动品种', method: '按价格和持仓量的涨跌标记增仓上行、减仓上行等四象限。' },
+  { id: 'seat', label: '席位洞察', description: '主力多空席位、净持仓与连续增减仓。', source: '交易所席位持仓排名', tableTitle: '席位关注品种', method: '按品种聚合同名席位，计算净持仓和连续同向变化。' },
+  { id: 'agri', label: '农产品逻辑', description: '产业链、定价锚与基本面多空因素。', source: '产业链公开数据', tableTitle: '农产品行情', method: '以供给、需求、库存及成本变量形成可追溯的基础面结论。' },
+  { id: 'option', label: '期权辅助', description: '末日轮、IV 异动与 Gamma 监控。', source: '期权链与希腊值', tableTitle: '标的行情观察', method: '筛选临近到期、高杠杆合约，并监控 IV 与 Gamma。' },
+  { id: 'report', label: '研报中心', description: '每日自动归档盘后复盘与资金报告。', source: '各模块结构化结果', tableTitle: '当日市场摘要', method: '收盘后汇总行情、资金、席位和异动结果生成可下载报告。' },
+  { id: 'backtest', label: '历史回测', description: '胜率、盈亏比、夏普和最大连亏验证。', source: '历史 K 线与策略信号', tableTitle: '回测标的候选', method: '仅用决策时点及之前的数据，并计入手续费和滑点。' },
+  { id: 'ai', label: 'AI 问盘', description: '围绕终端数据和公开资料进行问答。', source: '结构化结果与可引用资料', tableTitle: '可引用行情上下文', method: '数据型回答必须引用已计算结果和明确的数据期。' },
+  { id: 'news', label: '资讯中心', description: '按品种、关键词和重要性聚合资讯。', source: '授权公开资讯源', tableTitle: '行情关联品种', method: '依据关键词给资讯打品种标签并去重排序。' }
 ]
-const activeModule = ref('market'), domestic = ref([]), overseas = ref([]), relations = ref([]), selectedCode = ref(''), loading = ref(false), requestError = ref(false), updatedAt = ref('—')
+const route = useRoute(), router = useRouter()
+const activeModule = computed(() => modules.some(item => item.id === route.params.module) ? route.params.module : 'market')
+const domestic = ref([]), overseas = ref([]), relations = ref([]), selectedCode = ref(''), loading = ref(false), requestError = ref(false), updatedAt = ref('—')
 const activeItem = computed(() => modules.find(item => item.id === activeModule.value))
 const sortedDomestic = computed(() => [...domestic.value].sort((a, b) => Number(b.pxChangeRate || 0) - Number(a.pxChangeRate || 0)))
 const selectedQuote = computed(() => domestic.value.find(item => item.contractCode === selectedCode.value) || sortedDomestic.value[0])
@@ -94,11 +97,13 @@ function price(value) { return value === null || value === undefined || value ==
 function percent(value) { return value === null || value === undefined ? '—' : `${Number(value) > 0 ? '+' : ''}${Number(value).toFixed(2)}%` }
 function signed(value) { return value === null || value === undefined ? '—' : `${Number(value) > 0 ? '+' : ''}${price(value)}` }
 function trendClass(value) { return Number(value) > 0 ? 'rise' : Number(value) < 0 ? 'fall' : 'flat' }
+function goTo(module) { router.push(module === 'market' ? '/future-terminal' : `/future-terminal/${module}`) }
 function updateTime() { updatedAt.value = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date()) }
 async function loadQuotes() { loading.value = true; requestError.value = false; try { const [domesticResponse, overseasResponse] = await Promise.all([listFutureQuote({ scope: 'domestic', pageNum: 1, pageSize: 100 }), listFutureQuote({ scope: 'overseas', pageNum: 1, pageSize: 100 })]); domestic.value = domesticResponse.data?.rows || []; overseas.value = overseasResponse.data?.rows || []; relations.value = (await listFutureRelations().catch(() => ({ data: [] }))).data || []; if (!domestic.value.some(item => item.contractCode === selectedCode.value)) selectedCode.value = domestic.value[0]?.contractCode || ''; updateTime() } catch { requestError.value = true } finally { loading.value = false } }
 let timer
 onMounted(() => { loadQuotes(); timer = window.setInterval(loadQuotes, 30000) })
 onBeforeUnmount(() => window.clearInterval(timer))
+watch(() => route.params.module, module => { if (module && !modules.some(item => item.id === module)) router.replace('/future-terminal') })
 </script>
 
 <style scoped>
