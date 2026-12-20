@@ -4,6 +4,12 @@ import Layout from '@/layout'
 
 export const constantRoutes = [
   {
+    path: '/future-terminal',
+    component: () => import('@/views/future/terminal.vue'),
+    name: 'FutureTerminal',
+    meta: { title: '期货 AI 交易终端' }
+  },
+  {
     path: '/redirect',
     component: Layout,
     hidden: true,
