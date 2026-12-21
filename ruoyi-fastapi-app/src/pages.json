@@ -52,13 +52,6 @@
       }
     },
     {
-      "path": "pages/kline/dashboard",
-      "style": {
-        "navigationBarTitleText": "期货行情大屏",
-        "navigationStyle": "custom"
-      }
-    },
-    {
       "path": "pages/mine/index",
       "style": {
         "navigationBarTitleText": "工具"
