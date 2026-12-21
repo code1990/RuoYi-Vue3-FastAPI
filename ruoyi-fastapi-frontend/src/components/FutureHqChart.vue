@@ -12,6 +12,7 @@ const element = ref(null)
 const error = ref('')
 let chart
 let hqChartPromise
+const hqChartUrl = '/hqchart/' + 'umychart.web.js'
 
 const periodId = { '15m': 6, '60m': 8, '1d': 0 }
 const hqSymbol = value => String(value || '').replace(/\.XSGE$/i, '.SHFE').replace(/\.XDCE$/i, '.DCE').replace(/\.XZCE$/i, '.CZCE').replace(/\.XGFE$/i, '.GZFE').replace(/\.XCFE$/i, '.CFFEX').replace(/\.SHGE$/i, '.SHFE')
@@ -53,7 +54,7 @@ function destroy() {
 async function create() {
   destroy()
   if (!element.value || !props.contractCode) return
-  const HQChart = await (hqChartPromise ||= import(/* @vite-ignore */ '/hqchart/umychart.web.js').then(module => module.default))
+  const HQChart = await (hqChartPromise ||= import(/* @vite-ignore */ hqChartUrl).then(module => module.default))
   if (!window.__futureKdjRegistered) { registerKdjSignals(HQChart.JSIndexScript); window.__futureKdjRegistered = true }
   HQChart.JSChart.GetResource().FrameLogo.Text = null
   chart = HQChart.JSChart.Init(element.value)
