@@ -4,6 +4,12 @@ import Layout from '@/layout'
 
 export const constantRoutes = [
   {
+    path: '/future-kline-dashboard',
+    component: () => import('@/views/future/kline-dashboard.vue'),
+    name: 'FutureKlineDashboard',
+    meta: { title: '期货多周期行情' }
+  },
+  {
     path: '/future-terminal/:module?',
     component: () => import('@/views/future/terminal.vue'),
     name: 'FutureTerminal',
