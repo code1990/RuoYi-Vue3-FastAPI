@@ -143,11 +143,12 @@ function handleLogin() {
 
 function getCode() {
   return getCodeImg().then(res => {
-    captchaEnabled.value = res.captchaEnabled === undefined ? true : res.captchaEnabled;
-    register.value = res.registerEnabled === undefined ? false : res.registerEnabled;
+    const captcha = res.data || res;
+    captchaEnabled.value = captcha.captchaEnabled !== false && Boolean(captcha.img);
+    register.value = captcha.registerEnabled === true;
     if (captchaEnabled.value) {
-      codeUrl.value = "data:image/gif;base64," + res.img;
-      loginForm.value.uuid = res.uuid;
+      codeUrl.value = "data:image/gif;base64," + captcha.img;
+      loginForm.value.uuid = captcha.uuid;
     }
   });
 }

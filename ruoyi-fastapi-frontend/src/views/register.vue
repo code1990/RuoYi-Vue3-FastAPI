@@ -146,10 +146,11 @@ function handleRegister() {
 
 function getCode() {
   getCodeImg().then(res => {
-    captchaEnabled.value = res.captchaEnabled === undefined ? true : res.captchaEnabled;
+    const captcha = res.data || res;
+    captchaEnabled.value = captcha.captchaEnabled !== false && Boolean(captcha.img);
     if (captchaEnabled.value) {
-      codeUrl.value = "data:image/gif;base64," + res.img;
-      registerForm.value.uuid = res.uuid;
+      codeUrl.value = "data:image/gif;base64," + captcha.img;
+      registerForm.value.uuid = captcha.uuid;
     }
   });
 }
