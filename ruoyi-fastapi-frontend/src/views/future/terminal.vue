@@ -36,7 +36,7 @@
             <div class="price-labels"><span>低 {{ price(selectedQuote?.lowPx) }}</span><span>开 {{ price(selectedQuote?.openPx) }}</span><span>高 {{ price(selectedQuote?.highPx) }}</span></div>
             <div class="quote-details"><span>昨结 <b>{{ price(selectedQuote?.prevSettlement) }}</b></span><span>涨停 <b class="rise">{{ price(selectedQuote?.upPx) }}</b></span><span>跌停 <b class="fall">{{ price(selectedQuote?.downPx) }}</b></span><span>品种 <b>{{ selectedQuote?.productName || '—' }}</b></span></div>
           </article>
-          <article class="panel ranking"><div class="panel-title"><span>强弱排名</span><em>按当前涨跌幅</em></div><div v-for="(quote, index) in leaders" :key="quote.contractCode" class="rank-row"><b>{{ index + 1 }}</b><span>{{ quote.contractName || quote.contractCode }}</span><i :class="trendClass(quote.pxChangeRate)">{{ percent(quote.pxChangeRate) }}</i><u><em :class="trendClass(quote.pxChangeRate)" :style="{ width: `${Math.min(100, Math.abs(Number(quote.pxChangeRate || 0)) / leaderMax * 100)}%`" /></u></div></article>
+          <article class="panel ranking"><div class="panel-title"><span>强弱排名</span><em>按当前涨跌幅</em></div><div v-for="(quote, index) in leaders" :key="quote.contractCode" class="rank-row"><b>{{ index + 1 }}</b><span>{{ quote.contractName || quote.contractCode }}</span><i :class="trendClass(quote.pxChangeRate)">{{ percent(quote.pxChangeRate) }}</i><u><em :class="trendClass(quote.pxChangeRate)" :style="{ width: `${Math.min(100, Math.abs(Number(quote.pxChangeRate || 0)) / leaderMax * 100)}%` }" /></u></div></article>
         </section>
 
         <aside class="right-column">
