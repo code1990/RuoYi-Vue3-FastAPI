@@ -115,144 +115,154 @@
         <el-button link type="primary" icon="ArrowLeft" @click="viewMode = 'list'">返回用例列表</el-button>
         <span class="edit-title">{{ form.tcSid ? '编辑用例' : '新增用例' }}</span>
       </div>
-      <el-card shadow="never" class="edit-card">
-        <div class="section-title">基本信息</div>
-        <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
-          <el-row :gutter="16">
-            <el-col :span="12">
-              <el-form-item label="用例名称" prop="tcName">
-                <el-input v-model="form.tcName" maxlength="500" placeholder="请输入用例名称" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="所属层级" prop="tcTreeNode">
-                <el-input :model-value="selectedNodePath" readonly placeholder="点击选择所属层级" class="clickable-input" @click="nodeDialogVisible = true" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="用例类型" prop="tcType">
-                <el-select v-model="form.tcType" style="width: 100%">
-                  <el-option v-for="item in caseTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
-                </el-select>
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="用例编号">
-                <el-input v-model="form.tcSno" maxlength="100" placeholder="留空自动生成" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="分组状态">
-                <el-input v-model="form.groupStatus" maxlength="50" placeholder="请输入分组状态" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="交易时间">
-                <el-input v-model="form.tcTransactionType" maxlength="50" placeholder="请输入交易时间" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="执行级别">
-                <el-select v-model="form.tcPriorityType" clearable style="width: 100%">
-                  <el-option v-for="item in priorityOptions" :key="item" :label="item" :value="item" />
-                </el-select>
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="执行标记">
-                <el-input v-model="form.execMark" maxlength="50" placeholder="请输入执行标记" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="系统名称">
-                <el-input v-model="form.systemName" maxlength="200" placeholder="请输入系统名称" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="标签">
-                <el-input v-model="form.tcTags" maxlength="500" placeholder="多个标签用逗号分隔" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="24">
-              <el-form-item label="用例描述">
-                <el-input v-model="form.tcDesc" type="textarea" :rows="2" placeholder="请输入用例描述" />
-              </el-form-item>
-            </el-col>
-          </el-row>
-        </el-form>
+      <div class="case-edit-layout">
+        <el-card shadow="never" class="edit-card basic-card">
+          <div class="section-title">基本信息</div>
+          <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
+            <el-form-item label="用例名称" prop="tcName">
+              <el-input v-model="form.tcName" maxlength="500" placeholder="请输入用例名称" />
+            </el-form-item>
+            <el-form-item label="所属层级" prop="tcTreeNode">
+              <el-input :model-value="selectedNodePath" readonly placeholder="点击选择所属层级" class="clickable-input" @click="nodeDialogVisible = true" />
+            </el-form-item>
+            <el-row :gutter="12">
+              <el-col :span="12">
+                <el-form-item label="用例类型" prop="tcType">
+                  <el-select v-model="form.tcType" style="width: 100%">
+                    <el-option v-for="item in caseTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="用例编号">
+                  <el-input v-model="form.tcSno" maxlength="100" placeholder="留空自动生成" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="分组状态">
+                  <el-input v-model="form.groupStatus" maxlength="50" placeholder="请输入分组状态" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="交易时间">
+                  <el-input v-model="form.tcTransactionType" maxlength="50" placeholder="请输入交易时间" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="执行级别">
+                  <el-select v-model="form.tcPriorityType" clearable style="width: 100%">
+                    <el-option v-for="item in priorityOptions" :key="item" :label="item" :value="item" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="执行标记">
+                  <el-input v-model="form.execMark" maxlength="50" placeholder="请输入执行标记" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="系统名称">
+                  <el-input v-model="form.systemName" maxlength="200" placeholder="请输入系统名称" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="标签">
+                  <el-input v-model="form.tcTags" maxlength="500" placeholder="多个标签用逗号分隔" />
+                </el-form-item>
+              </el-col>
+            </el-row>
+            <el-form-item label="用例描述">
+              <el-input v-model="form.tcDesc" type="textarea" :rows="3" placeholder="请输入用例描述" />
+            </el-form-item>
+          </el-form>
+        </el-card>
 
-        <div class="steps-header">
-          <span class="section-title steps-title">用例步骤配置</span>
-          <el-button type="primary" size="small" icon="Plus" @click="addStep">添加步骤</el-button>
-        </div>
-        <el-empty v-if="!(form.steps || []).length" description="暂无步骤，请添加用例步骤" :image-size="60" />
-        <div v-for="(step, stepIndex) in form.steps || []" :key="step._key || step.id || stepIndex" class="step-card">
-          <div class="step-card-header">
-            <span class="step-no">{{ stepNo(stepIndex) }}</span>
-            <div class="step-actions">
-              <el-button link type="primary" size="small" icon="Top" :disabled="stepIndex === 0" @click="moveStep(stepIndex, -1)" />
-              <el-button link type="primary" size="small" icon="Bottom" :disabled="stepIndex === (form.steps || []).length - 1" @click="moveStep(stepIndex, 1)" />
-              <el-button link type="danger" size="small" icon="Delete" @click="removeStep(stepIndex)" />
+        <el-card shadow="never" class="edit-card steps-panel">
+          <div class="steps-header">
+            <span class="section-title steps-title">用例步骤配置</span>
+            <el-button type="primary" size="small" icon="Plus" @click="addStep">添加步骤</el-button>
+          </div>
+          <el-empty v-if="!(form.steps || []).length" description="暂无步骤，请添加用例步骤" :image-size="60" />
+          <div class="step-list">
+            <div
+              v-for="(step, stepIndex) in form.steps || []"
+              :key="step._key || step.id || stepIndex"
+              class="step-item"
+              :class="{ active: expandedStepKey === stepKey(step, stepIndex) }"
+            >
+              <div class="step-item-header" @click="toggleStep(step, stepIndex)">
+                <span class="step-no">{{ stepNo(stepIndex) }}</span>
+                <span class="step-item-name">{{ step.tcsName || '未命名步骤' }}</span>
+                <el-tag size="small" type="info">{{ optionLabel(stepTypeOptions, step.tcsType) }}</el-tag>
+                <el-tag size="small" :type="step.tcsIsEnable ? 'success' : 'info'">{{ step.tcsIsEnable ? '启用' : '停用' }}</el-tag>
+                <span class="step-actions" @click.stop>
+                  <el-button link type="primary" size="small" icon="Top" :disabled="stepIndex === 0" @click="moveStep(stepIndex, -1)" />
+                  <el-button link type="primary" size="small" icon="Bottom" :disabled="stepIndex === (form.steps || []).length - 1" @click="moveStep(stepIndex, 1)" />
+                  <el-button link type="danger" size="small" icon="Delete" @click="removeStep(stepIndex)" />
+                </span>
+              </div>
+              <div v-if="expandedStepKey === stepKey(step, stepIndex)" class="step-detail">
+                <el-row :gutter="12">
+                  <el-col :span="9">
+                    <el-form-item label="步骤名称" label-width="80px">
+                      <el-input v-model="step.tcsName" maxlength="500" placeholder="请输入步骤名称" />
+                    </el-form-item>
+                  </el-col>
+                  <el-col :span="4">
+                    <el-form-item label="类型" label-width="50px">
+                      <el-select v-model="step.tcsType" style="width: 100%">
+                        <el-option v-for="item in stepTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
+                      </el-select>
+                    </el-form-item>
+                  </el-col>
+                  <el-col :span="7">
+                    <el-form-item label="关联ID" label-width="60px">
+                      <el-input v-model="step.tcsExtId" maxlength="100" placeholder="函数/接口/UI ID" />
+                    </el-form-item>
+                  </el-col>
+                  <el-col :span="4">
+                    <el-form-item label="启用" label-width="50px">
+                      <el-switch v-model="step.tcsIsEnable" :active-value="1" :inactive-value="0" />
+                    </el-form-item>
+                  </el-col>
+                </el-row>
+                <div class="step-para-header">
+                  <span>步骤参数 / 断言配置</span>
+                  <el-button size="small" @click="addPara(step)">添加参数</el-button>
+                </div>
+                <el-table :data="step.paras || []" border size="small">
+                  <el-table-column label="参数名" min-width="100">
+                    <template #default="{ row }"><el-input v-model="row.tcsParaName" size="small" placeholder="参数名" /></template>
+                  </el-table-column>
+                  <el-table-column label="IO类型" width="90">
+                    <template #default="{ row }">
+                      <el-select v-model="row.tcsIoType" size="small">
+                        <el-option label="In" value="In" />
+                        <el-option label="Out" value="Out" />
+                        <el-option label="Assert" value="Assert" />
+                      </el-select>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="参数值" min-width="120">
+                    <template #default="{ row }"><el-input v-model="row.tcsDataReq" size="small" placeholder="参数值/JSON" /></template>
+                  </el-table-column>
+                  <el-table-column label="期望值" min-width="120">
+                    <template #default="{ row }"><el-input v-model="row.tcsExpectation" size="small" placeholder="期望值" /></template>
+                  </el-table-column>
+                  <el-table-column label="操作符" width="100">
+                    <template #default="{ row }"><el-input v-model="row.tcsOperator" size="small" placeholder="equals" /></template>
+                  </el-table-column>
+                  <el-table-column label="操作" width="60" align="center">
+                    <template #default="{ row }">
+                      <el-button link type="danger" size="small" icon="Delete" @click="removePara(step, row)" />
+                    </template>
+                  </el-table-column>
+                </el-table>
+              </div>
             </div>
           </div>
-          <el-row :gutter="12">
-            <el-col :span="8">
-              <el-form-item label="步骤名称" label-width="80px">
-                <el-input v-model="step.tcsName" maxlength="500" placeholder="请输入步骤名称" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="6">
-              <el-form-item label="类型" label-width="55px">
-                <el-select v-model="step.tcsType" style="width: 100%">
-                  <el-option v-for="item in stepTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
-                </el-select>
-              </el-form-item>
-            </el-col>
-            <el-col :span="6">
-              <el-form-item label="关联ID" label-width="65px">
-                <el-input v-model="step.tcsExtId" maxlength="100" placeholder="函数/接口/UI ID" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="4">
-              <el-form-item label="启用" label-width="50px">
-                <el-switch v-model="step.tcsIsEnable" :active-value="1" :inactive-value="0" />
-              </el-form-item>
-            </el-col>
-          </el-row>
-          <div class="step-para-header">
-            <span>步骤参数 / 断言配置</span>
-            <el-button size="small" @click="addPara(step)">添加参数</el-button>
-          </div>
-          <el-table :data="step.paras || []" border size="small">
-            <el-table-column label="参数名" min-width="120">
-              <template #default="{ row }"><el-input v-model="row.tcsParaName" size="small" placeholder="参数名" /></template>
-            </el-table-column>
-            <el-table-column label="IO类型" width="100">
-              <template #default="{ row }">
-                <el-select v-model="row.tcsIoType" size="small">
-                  <el-option label="In" value="In" />
-                  <el-option label="Out" value="Out" />
-                  <el-option label="Assert" value="Assert" />
-                </el-select>
-              </template>
-            </el-table-column>
-            <el-table-column label="参数值" min-width="150">
-              <template #default="{ row }"><el-input v-model="row.tcsDataReq" size="small" placeholder="参数值/JSON" /></template>
-            </el-table-column>
-            <el-table-column label="期望值" min-width="140">
-              <template #default="{ row }"><el-input v-model="row.tcsExpectation" size="small" placeholder="期望值" /></template>
-            </el-table-column>
-            <el-table-column label="操作符" width="110">
-              <template #default="{ row }"><el-input v-model="row.tcsOperator" size="small" placeholder="equals" /></template>
-            </el-table-column>
-            <el-table-column label="操作" width="70" align="center">
-              <template #default="{ row }">
-                <el-button link type="danger" size="small" icon="Delete" @click="removePara(step, row)" />
-              </template>
-            </el-table-column>
-          </el-table>
-        </div>
-      </el-card>
+        </el-card>
+      </div>
       <div class="action-bar">
         <el-button @click="viewMode = 'list'">返回</el-button>
         <el-button type="primary" :loading="saving" @click="saveCase">保存</el-button>
@@ -374,6 +384,7 @@ const total = ref(0)
 const selectedIds = ref([])
 const selectedRows = ref([])
 const viewMode = ref('list')
+const expandedStepKey = ref('')
 const query = reactive({ pageNum: 1, pageSize: 15, name: undefined, tcType: undefined, treeNodeId: undefined })
 
 const form = reactive({
@@ -501,6 +512,7 @@ function handleSelectionChange(selection) {
 }
 
 function resetForm() {
+  expandedStepKey.value = ''
   Object.assign(form, {
     tcSid: undefined,
     tcName: '',
@@ -530,6 +542,7 @@ function openEdit(row) {
   getCase(row.tcSid).then(res => {
     const detail = res.data || {}
     resetForm()
+    expandedStepKey.value = ''
     Object.assign(form, {
       ...detail,
       tcTags: detail.tcTags || '',
@@ -550,9 +563,19 @@ function selectFormNode(data) {
   formRef.value?.clearValidate('tcTreeNode')
 }
 
+function stepKey(step, index) {
+  return step._key || step.id || index
+}
+
+function toggleStep(step, index) {
+  const key = stepKey(step, index)
+  expandedStepKey.value = expandedStepKey.value === key ? '' : key
+}
+
 function addStep() {
+  const key = `${Date.now()}-${Math.random()}`
   form.steps.push({
-    _key: `${Date.now()}-${Math.random()}`,
+    _key: key,
     id: undefined,
     tcsName: '',
     tcsType: 1,
@@ -560,9 +583,12 @@ function addStep() {
     tcsIsEnable: 1,
     paras: []
   })
+  expandedStepKey.value = key
 }
 
 function removeStep(index) {
+  const removed = form.steps[index]
+  if (removed && stepKey(removed, index) === expandedStepKey.value) expandedStepKey.value = ''
   form.steps.splice(index, 1)
 }
 
@@ -767,10 +793,18 @@ loadTree()
 .edit-card { margin-bottom: 12px; }
 .section-title { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
 .clickable-input :deep(input) { cursor: pointer; }
-.steps-header { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 12px; }
+.case-edit-layout { display: flex; gap: 16px; align-items: flex-start; }
+.basic-card { width: 620px; flex-shrink: 0; }
+.steps-panel { flex: 1; min-width: 0; }
+.steps-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .steps-title { margin-bottom: 0; }
-.step-card { border: 1px solid var(--el-border-color-lighter); border-radius: 6px; padding: 12px; margin-bottom: 12px; background: var(--el-fill-color-ultra-light); }
-.step-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.step-list { display: flex; flex-direction: column; gap: 10px; }
+.step-item { border: 1px solid var(--el-border-color-lighter); border-radius: 6px; background: var(--el-bg-color); overflow: hidden; }
+.step-item.active { border-color: var(--el-color-primary-light-5); box-shadow: 0 0 0 1px var(--el-color-primary-light-7); }
+.step-item-header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; background: var(--el-fill-color-ultra-light); }
+.step-item-header:hover { background: var(--el-fill-color-light); }
+.step-item-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-detail { padding: 12px; border-top: 1px solid var(--el-border-color-lighter); }
 .step-no { font-weight: 700; color: var(--el-color-primary); }
 .step-actions { display: flex; align-items: center; gap: 2px; }
 .step-para-header { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 8px; font-size: 13px; color: var(--el-text-color-secondary); }
