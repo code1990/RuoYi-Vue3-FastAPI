@@ -1,85 +1,91 @@
 <template>
   <div class="app-container exec-detail-page">
     <el-card shadow="never" class="summary-card">
+      <div class="page-heading">
+        <span class="heading-bar" />
+        <span class="heading-title">执行详情</span>
+      </div>
       <div class="summary-header">
         <div class="title-area">
           <div class="task-title">
-            <span>{{ detail.taskName || '执行详情' }}</span>
-            <el-tag :type="statusMeta(detail.taskStatus).type" effect="light">{{ statusMeta(detail.taskStatus).label }}</el-tag>
+            <span class="task-name-text">{{ detail.taskName || '-' }}</span>
+            <el-tag :type="statusMeta(detail.taskStatus).type" effect="dark">{{ statusMeta(detail.taskStatus).label }}</el-tag>
+            <el-button link type="primary" icon="CopyDocument" title="复制执行ID" @click="copyRecordId" />
           </div>
-          <div class="meta-line">执行ID：{{ detail.recordId || recordId || '-' }}</div>
-          <div class="meta-line">
-            开始 {{ formatTime(detail.startTime) }}，结束 {{ formatTime(detail.endTime) }}，已耗时 {{ detail.costTimeText || formatDuration(detail.costTime) }}
+          <div class="meta-line">执行ID: {{ detail.recordId || recordId || '-' }}</div>
+          <div class="meta-line meta-row">
+            <span>开始时间: {{ formatTime(detail.startTime) }}</span>
+            <span>已耗时: {{ detail.costTimeText || formatDuration(detail.costTime) }}</span>
           </div>
+          <div class="meta-line">结束时间: {{ detail.endTime ? formatTime(detail.endTime) : '-' }}</div>
         </div>
-        <div class="action-buttons">
-          <el-button type="warning" plain :disabled="detail.taskStatus !== 2" @click="handleStatus(4, '暂停')">暂停</el-button>
-          <el-button type="success" plain :disabled="detail.taskStatus !== 4" @click="handleStatus(2, '恢复')">恢复</el-button>
-          <el-button type="danger" plain :disabled="![2, 4].includes(detail.taskStatus)" @click="handleStatus(3, '停止')">停止</el-button>
-          <el-button type="warning" :disabled="detail.taskStatus !== 3" @click="handleRerun">重新执行</el-button>
-          <el-button type="primary" @click="openConfig">执行配置</el-button>
-        </div>
-      </div>
 
-      <div class="summary-body">
-        <div class="progress-ring">
-          <el-progress type="circle" :percentage="detail.progress || 0" :width="110" :stroke-width="9" />
-          <div class="progress-label">总进度</div>
+        <div class="summary-center">
+          <div class="progress-ring">
+            <el-progress type="circle" :percentage="detail.progress || 0" :width="72" :stroke-width="6" />
+            <div class="progress-label">总进度</div>
+          </div>
+          <div class="stat-block">
+            <div class="stat-row-top">
+              <div class="stat-item"><strong>{{ detail.totalCase || 0 }}</strong><span>总用例</span></div>
+              <div class="stat-item"><strong>{{ detail.executedCount || 0 }}</strong><span>已执行</span></div>
+              <div class="stat-item"><strong>{{ detail.pendingCount || 0 }}</strong><span>未执行</span></div>
+            </div>
+            <div class="stat-row-bottom">
+              <span class="success-text">成功: {{ detail.successCount || 0 }}</span>
+              <span class="danger-text">失败: {{ detail.failCount || 0 }}</span>
+              <span class="warning-text">错误: {{ detail.errorCount || 0 }}</span>
+            </div>
+          </div>
         </div>
-        <div class="stat-group">
-          <div class="stat-item"><span>总用例</span><strong>{{ detail.totalCase || 0 }}</strong></div>
-          <div class="stat-item"><span>已执行</span><strong>{{ detail.executedCount || 0 }}</strong></div>
-          <div class="stat-item"><span>未执行</span><strong>{{ detail.pendingCount || 0 }}</strong></div>
-        </div>
-        <div class="stat-group">
-          <div class="stat-item success"><span>成功</span><strong>{{ detail.successCount || 0 }}</strong></div>
-          <div class="stat-item danger"><span>失败</span><strong>{{ detail.failCount || 0 }}</strong></div>
-          <div class="stat-item warning"><span>错误</span><strong>{{ detail.errorCount || 0 }}</strong></div>
+
+        <div class="action-buttons">
+          <el-button type="primary" :disabled="detail.taskStatus !== 2" @click="handleStatus(4, '暂停')">暂停</el-button>
+          <el-button :disabled="detail.taskStatus !== 4" @click="handleStatus(2, '恢复')">恢复</el-button>
+          <el-button type="danger" :disabled="![2, 4].includes(detail.taskStatus)" @click="handleStatus(3, '停止')">停止</el-button>
+          <el-button :disabled="detail.taskStatus !== 3" @click="handleRerun">重新执行</el-button>
+          <el-button type="primary" class="config-button" @click="openConfig">执行配置</el-button>
         </div>
       </div>
     </el-card>
 
     <el-card shadow="never" class="list-card">
-      <el-form :inline="true" :model="query" class="query-form">
-        <el-form-item label="用例名称">
-          <el-input v-model="query.caseName" clearable placeholder="请输入用例名称" @keyup.enter="handleQuery" />
+      <el-form :inline="true" :model="query" class="query-form filter-bar">
+        <el-form-item>
+          <el-input v-model="query.caseName" clearable placeholder="请输入用例名称" style="width: 220px" @keyup.enter="handleQuery" />
         </el-form-item>
-        <el-form-item label="执行集">
-          <el-select v-model="query.setId" clearable placeholder="请选择执行集" style="width: 220px">
+        <el-form-item>
+          <el-select v-model="query.setId" clearable placeholder="请选择执行集" style="width: 200px">
             <el-option v-for="item in setOptions" :key="item.setId" :label="item.setName" :value="item.setId" />
           </el-select>
         </el-form-item>
-        <el-form-item label="用例状态">
-          <el-select v-model="query.resultStatus" clearable placeholder="请选择状态" style="width: 130px">
+        <el-form-item>
+          <el-select v-model="query.resultStatus" clearable placeholder="请选择用例状态" style="width: 170px">
             <el-option v-for="item in resultStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="执行机">
-          <el-input v-model="query.agent" clearable placeholder="请输入执行机" style="width: 150px" @keyup.enter="handleQuery" />
+        <el-form-item>
+          <el-input v-model="query.agent" clearable placeholder="请输入执行机" style="width: 170px" @keyup.enter="handleQuery" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" icon="Search" @click="handleQuery">查询</el-button>
-          <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+          <el-button type="primary" @click="handleQuery">查询</el-button>
+          <el-button @click="resetQuery">重置</el-button>
         </el-form-item>
       </el-form>
 
-      <el-table v-loading="loading" :data="rows" border>
+      <el-table v-loading="loading" :data="rows" border class="case-table">
         <el-table-column type="selection" width="50" align="center" />
-        <el-table-column prop="caseName" label="用例名称" min-width="240" show-overflow-tooltip>
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openSteps(row)">{{ row.caseName || row.caseId }}</el-button>
-          </template>
-        </el-table-column>
-        <el-table-column prop="setName" label="所属执行集" min-width="180" show-overflow-tooltip />
-        <el-table-column label="执行机" width="130" show-overflow-tooltip>
+        <el-table-column prop="caseName" label="用例名称" min-width="240" show-overflow-tooltip />
+        <el-table-column prop="setName" label="所属执行集" min-width="200" show-overflow-tooltip />
+        <el-table-column label="执行机" width="140" show-overflow-tooltip>
           <template #default="{ row }">{{ row.agentAddress || row.agentId || '-' }}</template>
         </el-table-column>
-        <el-table-column label="用例状态" width="100" align="center">
+        <el-table-column label="用例状态" width="110" align="center">
           <template #default="{ row }">
             <el-tag size="small" :type="statusMeta(row.resultStatus).type">{{ statusMeta(row.resultStatus).label }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="步骤进度" width="150" align="center">
+        <el-table-column label="步骤进度" width="220" align="center">
           <template #default="{ row }">
             <div class="step-progress" @click="openSteps(row)">
               <el-progress :percentage="row.stepProgress || 0" :stroke-width="6" :show-text="false" />
@@ -90,11 +96,9 @@
         <el-table-column label="耗时" width="140" align="center">
           <template #default="{ row }">{{ formatDuration(row.costTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right" align="center">
+        <el-table-column label="操作" width="90" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openSteps(row)">查看详情</el-button>
-            <el-button link type="primary" @click="openCaseLog(row)">查看日志</el-button>
-            <el-button link type="primary" @click="proxy.$modal.msg('单用例重跑功能待接入')">重跑</el-button>
+            <el-button link type="primary" @click="openSteps(row)">详情</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -108,6 +112,7 @@
         @pagination="loadCases"
       />
     </el-card>
+
 
     <el-dialog v-model="stepsVisible" title="用例步骤详情" width="1100px">
       <div class="steps-dialog-header">
@@ -228,6 +233,13 @@ function statusMeta(status) {
     4: { label: '已暂停', type: 'warning' }
   }
   return map[status] || { label: '未知', type: 'info' }
+}
+
+function copyRecordId() {
+  const value = detail.recordId || recordId.value
+  if (value && navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(value).then(() => proxy.$modal.msgSuccess('执行ID已复制'))
+  }
 }
 
 function formatTime(value) {
@@ -363,21 +375,34 @@ refreshAll()
 <style scoped>
 .exec-detail-page { padding: 16px; }
 .summary-card { margin-bottom: 14px; }
-.summary-header { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.task-title { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; margin-bottom: 8px; }
-.meta-line { color: var(--el-text-color-secondary); font-size: 13px; line-height: 1.8; }
-.action-buttons { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
-.summary-body { display: flex; align-items: center; gap: 40px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--el-border-color-lighter); flex-wrap: wrap; }
+.page-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.heading-bar { width: 3px; height: 16px; border-radius: 2px; background: var(--el-color-primary); }
+.heading-title { font-size: 15px; font-weight: 600; color: var(--el-text-color-primary); }
+.summary-header { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
+.title-area { min-width: 0; padding-right: 24px; }
+.task-title { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; margin-bottom: 8px; flex-wrap: wrap; }
+.task-name-text { color: var(--el-text-color-primary); }
+.meta-line { color: var(--el-text-color-secondary); font-size: 13px; line-height: 1.9; }
+.meta-row { display: flex; gap: 36px; flex-wrap: wrap; }
+.summary-center { display: flex; align-items: center; justify-content: center; gap: 20px; padding: 4px 24px; border-left: 1px solid var(--el-border-color-lighter); border-right: 1px solid var(--el-border-color-lighter); min-width: 0; }
 .progress-ring { text-align: center; }
-.progress-label { margin-top: 6px; color: var(--el-text-color-secondary); font-size: 13px; }
-.stat-group { display: flex; gap: 28px; }
-.stat-item { display: flex; flex-direction: column; gap: 6px; align-items: center; min-width: 62px; }
-.stat-item span { color: var(--el-text-color-secondary); font-size: 13px; }
-.stat-item strong { font-size: 22px; }
-.stat-item.success strong { color: #22c55e; }
-.stat-item.danger strong { color: #ef4444; }
-.stat-item.warning strong { color: #f59e0b; }
+.progress-label { margin-top: 2px; color: var(--el-text-color-secondary); font-size: 12px; }
+.stat-block { display: flex; flex-direction: column; gap: 8px; }
+.stat-row-top { display: flex; align-items: flex-start; gap: 26px; }
+.stat-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 50px; }
+.stat-item strong { font-size: 20px; line-height: 1.2; color: var(--el-text-color-primary); }
+.stat-item span { color: var(--el-text-color-secondary); font-size: 12px; }
+.stat-row-bottom { display: flex; gap: 16px; font-size: 12px; }
+.success-text { color: #22c55e; }
+.danger-text { color: #ef4444; }
+.warning-text { color: #f59e0b; }
+.action-buttons { display: flex; align-items: flex-start; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 4px 0 4px 24px; min-width: 0; }
+.config-button { background: #5b4b9a; border-color: #5b4b9a; }
+.config-button:hover { background: #6a5ab0; border-color: #6a5ab0; }
 .query-form { margin-bottom: 4px; }
+.filter-bar { display: flex; align-items: center; gap: 0 12px; flex-wrap: wrap; }
+.filter-bar .el-form-item { margin-right: 0; margin-bottom: 10px; }
+.case-table { width: 100%; }
 .step-progress { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .step-progress .el-progress { flex: 1; }
 .step-progress span { width: 38px; text-align: right; font-size: 12px; }
