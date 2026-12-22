@@ -380,19 +380,19 @@ refreshAll()
 </script>
 
 <style scoped>
-.exec-detail-page { padding: 16px; }
+.exec-detail-page { width: 100%; box-sizing: border-box; padding: 16px; }
 .summary-card { margin-bottom: 14px; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .heading-left { display: flex; align-items: center; gap: 8px; }
 .heading-bar { width: 3px; height: 16px; border-radius: 2px; background: var(--el-color-primary); }
 .heading-title { font-size: 15px; font-weight: 600; color: var(--el-text-color-primary); }
-.summary-header { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
-.title-area { min-width: 0; padding-right: 24px; }
+.summary-header { display: flex; width: 100%; align-items: stretch; }
+.title-area { flex: 0 0 33.3333%; width: 33.3333%; min-width: 0; box-sizing: border-box; padding-right: 24px; }
 .task-title { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; margin-bottom: 8px; flex-wrap: wrap; }
 .task-name-text { color: var(--el-text-color-primary); }
 .meta-line { color: var(--el-text-color-secondary); font-size: 13px; line-height: 1.9; }
 .meta-row { display: flex; gap: 36px; flex-wrap: wrap; }
-.summary-center { display: flex; align-items: center; justify-content: center; gap: 20px; padding: 4px 24px; border-left: 1px solid var(--el-border-color-lighter); border-right: 1px solid var(--el-border-color-lighter); min-width: 0; }
+.summary-center { flex: 0 0 33.3333%; width: 33.3333%; display: flex; align-items: center; justify-content: center; gap: 20px; padding: 4px 24px; border-left: 1px solid var(--el-border-color-lighter); border-right: 1px solid var(--el-border-color-lighter); min-width: 0; box-sizing: border-box; }
 .progress-ring { text-align: center; }
 .progress-label { margin-top: 2px; color: var(--el-text-color-secondary); font-size: 12px; }
 .stat-block { display: flex; flex-direction: column; gap: 8px; }
@@ -404,7 +404,7 @@ refreshAll()
 .success-text { color: #22c55e; }
 .danger-text { color: #ef4444; }
 .warning-text { color: #f59e0b; }
-.action-buttons { display: flex; align-items: flex-start; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 4px 0 4px 24px; min-width: 0; }
+.action-buttons { flex: 0 0 33.3333%; width: 33.3333%; display: flex; align-items: flex-start; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 4px 0 4px 24px; min-width: 0; box-sizing: border-box; }
 .config-button { background: #5b4b9a; border-color: #5b4b9a; }
 .config-button:hover { background: #6a5ab0; border-color: #6a5ab0; }
 .query-form { margin-bottom: 4px; }
