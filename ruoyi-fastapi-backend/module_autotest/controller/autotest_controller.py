@@ -10,7 +10,9 @@ from common.router import APIRouterPro
 from common.vo import DataResponseModel, ResponseBaseModel
 from module_admin.entity.vo.user_vo import CurrentUserModel
 from module_autotest.entity.vo.autotest_function_vo import AiGenerateModel, FunctionModel, FunctionTagModel
+from module_autotest.entity.vo.autotest_variable_vo import VariableModel, VariableTreeModel
 from module_autotest.service.autotest_function_service import AutoTestFunctionService
+from module_autotest.service.autotest_variable_service import AutoTestVariableService
 from utils.response_util import ResponseUtil
 
 autotest_controller = APIRouterPro(
@@ -25,7 +27,6 @@ PLACEHOLDER_MODULES = (
     ('case', '用例管理'),
     ('task', '任务管理'),
     ('config', '配置管理'),
-    ('variable', '变量管理'),
     ('param', '参数配置'),
 )
 
@@ -180,6 +181,140 @@ async def function_copy(
     user: Annotated[CurrentUserModel, CurrentUserDependency()],
 ) -> Response:
     return ResponseUtil.success(msg='复制成功', data=await AutoTestFunctionService.copy_function(db, function_id, user))
+
+
+@autotest_controller.get(
+    '/variable/tree',
+    response_model=DataResponseModel[list[dict]],
+    summary='查询变量目录树',
+    dependencies=[UserInterfaceAuthDependency('autotest:variable:list')],
+)
+async def variable_tree(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    project_id: Annotated[str | None, Query(alias='projectId')] = None,
+    name: Annotated[str | None, Query()] = None,
+) -> Response:
+    return ResponseUtil.success(data=await AutoTestVariableService.tree(db, project_id, name))
+
+
+@autotest_controller.post(
+    '/variable/tree',
+    response_model=DataResponseModel[dict],
+    summary='新增变量目录',
+    dependencies=[UserInterfaceAuthDependency('autotest:variable:add')],
+)
+async def variable_tree_add(
+    data: VariableTreeModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='新增成功', data=await AutoTestVariableService.add_tree(db, data, user))
+
+
+@autotest_controller.put(
+    '/variable/tree',
+    response_model=DataResponseModel[dict],
+    summary='重命名变量目录',
+    dependencies=[UserInterfaceAuthDependency('autotest:variable:edit')],
+)
+async def variable_tree_update(
+    data: VariableTreeModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='更新成功', data=await AutoTestVariableService.update_tree(db, data, user))
+
+
+@autotest_controller.delete(
+    '/variable/tree/{node_id}',
+    response_model=ResponseBaseModel,
+    summary='删除变量目录',
+    dependencies=[UserInterfaceAuthDependency('autotest:variable:remove')],
+)
+async def variable_tree_delete(
+    node_id: Annotated[str, Path(alias='node_id')],
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    await AutoTestVariableService.delete_tree(db, node_id, user)
+    return ResponseUtil.success(msg='删除成功')
+
+
+@autotest_controller.get(
+    '/variable/list',
+    response_model=DataResponseModel[dict],
+    summary='查询变量列表',
+    dependencies=[UserInterfaceAuthDependency('autotest:variable:list')],
+)
+async def variable_list(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    var_node: Annotated[str | None, Query(alias='varNode')] = None,
+    var_name: Annotated[str | None, Query(alias='varName')] = None,
+    project_id: Annotated[str | None, Query(alias='projectId')] = None,
+    page_num: Annotated[int, Query(alias='pageNum', ge=1)] = 1,
+    page_size: Annotated[int, Query(alias='pageSize', ge=1, le=500)] = 15,
+) -> Response:
+    data = await AutoTestVariableService.page_list(db, page_num, page_size, var_node, var_name, project_id)
+    return ResponseUtil.success(
+        rows=data['rows'],
+        dict_content={'total': data['total'], 'pageNum': data['pageNum'], 'pageSize': data['pageSize']},
+    )
+
+
+@autotest_controller.get(
+    '/variable/{var_id}',
+    response_model=DataResponseModel[dict],
+    summary='查询变量详情',
+    dependencies=[UserInterfaceAuthDependency('autotest:variable:list')],
+)
+async def variable_detail(
+    var_id: Annotated[str, Path(alias='var_id')],
+    db: Annotated[AsyncSession, DBSessionDependency()],
+) -> Response:
+    return ResponseUtil.success(data=await AutoTestVariableService.detail(db, var_id))
+
+
+@autotest_controller.post(
+    '/variable',
+    response_model=DataResponseModel[dict],
+    summary='新增变量',
+    dependencies=[UserInterfaceAuthDependency('autotest:variable:add')],
+)
+async def variable_add(
+    data: VariableModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='新增成功', data=await AutoTestVariableService.add(db, data, user))
+
+
+@autotest_controller.put(
+    '/variable',
+    response_model=DataResponseModel[dict],
+    summary='编辑变量',
+    dependencies=[UserInterfaceAuthDependency('autotest:variable:edit')],
+)
+async def variable_update(
+    data: VariableModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='更新成功', data=await AutoTestVariableService.update_variable(db, data, user))
+
+
+@autotest_controller.delete(
+    '/variable/{ids}',
+    response_model=ResponseBaseModel,
+    summary='删除变量',
+    dependencies=[UserInterfaceAuthDependency('autotest:variable:remove')],
+)
+async def variable_delete(
+    ids: Annotated[str, Path()],
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    await AutoTestVariableService.delete_variables(db, ids, user)
+    return ResponseUtil.success(msg='删除成功')
 
 
 def _register_placeholder_list(module_path: str, module_name: str) -> None:
