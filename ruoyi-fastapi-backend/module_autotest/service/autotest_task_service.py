@@ -483,7 +483,7 @@ class AutoTestTaskService:
     async def _result_counts(db: AsyncSession, record_id: str) -> dict:
         rows = (await db.execute(
             select(TaskExecCaseResult.result_status, func.count())
-            .where(TaskExecCaseResult.record_id == record_id)
+            .where(TaskExecCaseResult.record_id == record_id, TaskExecCaseResult.is_delete == 0)
             .group_by(TaskExecCaseResult.result_status)
         )).all()
         counts = {1: 0, 2: 0, 3: 0, 4: 0}
@@ -561,7 +561,7 @@ class AutoTestTaskService:
     async def monitor_efficiency(cls, db: AsyncSession, record_id: str) -> list[dict]:
         rows = (await db.scalars(
             select(TaskExecCaseResult.end_time)
-            .where(TaskExecCaseResult.record_id == record_id, TaskExecCaseResult.end_time.is_not(None))
+            .where(TaskExecCaseResult.record_id == record_id, TaskExecCaseResult.is_delete == 0, TaskExecCaseResult.end_time.is_not(None))
             .order_by(TaskExecCaseResult.end_time)
         )).all()
         buckets: dict[str, int] = {}
@@ -603,7 +603,7 @@ class AutoTestTaskService:
     @classmethod
     async def monitor_set_distribution(cls, db: AsyncSession, record_id: str) -> list[dict]:
         set_results = (await db.scalars(
-            select(TaskExecSetResult).where(TaskExecSetResult.record_id == record_id).order_by(TaskExecSetResult.sort)
+            select(TaskExecSetResult).where(TaskExecSetResult.record_id == record_id, TaskExecSetResult.is_delete == 0).order_by(TaskExecSetResult.sort)
         )).all()
         set_ids = [row.set_id for row in set_results if row.set_id]
         names = {}
@@ -617,7 +617,7 @@ class AutoTestTaskService:
             counts = {1: 0, 2: 0, 3: 0, 4: 0}
             rows = (await db.execute(
                 select(TaskExecCaseResult.result_status, func.count())
-                .where(TaskExecCaseResult.record_id == record_id, TaskExecCaseResult.set_id == set_result.set_id)
+                .where(TaskExecCaseResult.record_id == record_id, TaskExecCaseResult.set_id == set_result.set_id, TaskExecCaseResult.is_delete == 0)
                 .group_by(TaskExecCaseResult.result_status)
             )).all()
             for status, count in rows:
@@ -637,7 +637,7 @@ class AutoTestTaskService:
     @classmethod
     async def monitor_alarms(cls, db: AsyncSession, record_id: str) -> list[dict]:
         rows = (await db.scalars(
-            select(TaskAlarm).where(TaskAlarm.record_id == record_id).order_by(TaskAlarm.create_time.desc())
+            select(TaskAlarm).where(TaskAlarm.record_id == record_id, TaskAlarm.is_delete == 0).order_by(TaskAlarm.create_time.desc())
         )).all()
         return [
             {'id': row.id, 'recordId': row.record_id, 'alarmInfo': row.alarm_info, 'createTime': row.create_time}
@@ -653,7 +653,7 @@ class AutoTestTaskService:
         page_num: int,
         page_size: int,
     ) -> dict:
-        stmt = select(TaskExecCaseResult).where(TaskExecCaseResult.record_id == record_id)
+        stmt = select(TaskExecCaseResult).where(TaskExecCaseResult.record_id == record_id, TaskExecCaseResult.is_delete == 0)
         if result_status is not None:
             stmt = stmt.where(TaskExecCaseResult.result_status == result_status)
         total = (await db.scalar(select(func.count()).select_from(stmt.subquery()))) or 0
@@ -686,7 +686,7 @@ class AutoTestTaskService:
     async def monitor_logs(cls, db: AsyncSession, record_id: str) -> list[dict]:
         rows = (await db.scalars(
             select(TaskExecCaseResult)
-            .where(TaskExecCaseResult.record_id == record_id, TaskExecCaseResult.result_message.is_not(None))
+            .where(TaskExecCaseResult.record_id == record_id, TaskExecCaseResult.is_delete == 0, TaskExecCaseResult.result_message.is_not(None))
             .order_by(TaskExecCaseResult.update_time.desc())
             .limit(200)
         )).all()
@@ -700,3 +700,398 @@ class AutoTestTaskService:
             for row in rows
             if row.result_message
         ]
+
+    @classmethod
+    async def execution_detail(cls, db: AsyncSession, record_id: str) -> dict:
+        record = await db.get(TaskRunRecord, record_id)
+        if not record or record.is_delete == 1:
+            raise ServiceException(message='执行记录不存在')
+        task = await db.get(TestTask, record.task_id)
+        counts = await cls._result_counts(db, record_id)
+        total_case = counts['total'] or (record.case_count or 0)
+        executed = counts[1] + counts[2] + counts[3]
+        pending = counts[4] if counts['total'] else max(0, total_case - executed)
+        start_time = record.start_time or record.create_time
+        end_time = record.end_time
+        elapsed = record.cost_time or 0
+        if not elapsed and start_time:
+            elapsed = int(max(0, ((end_time or datetime.now()) - start_time).total_seconds()))
+        progress = round(executed * 100 / total_case, 0) if total_case else 0
+        return {
+            'recordId': record.record_id,
+            'taskId': record.task_id,
+            'taskName': task.task_name if task else '',
+            'taskStatus': record.task_status,
+            'envId': record.env_id,
+            'agentIds': record.agent_ids or '',
+            'errorRetryCount': record.error_retry_count,
+            'singleExecNumber': record.single_exec_number,
+            'startTime': start_time,
+            'endTime': end_time,
+            'costTime': elapsed,
+            'costTimeText': cls._format_duration(elapsed),
+            'totalCase': total_case,
+            'executedCount': executed,
+            'pendingCount': pending,
+            'successCount': counts[1],
+            'failCount': counts[2],
+            'errorCount': counts[3],
+            'progress': int(progress),
+            'createBy': record.create_by,
+            'createTime': record.create_time,
+        }
+
+    @classmethod
+    async def execution_case_list(
+        cls,
+        db: AsyncSession,
+        record_id: str,
+        case_name: str | None = None,
+        set_id: str | None = None,
+        result_status: int | None = None,
+        agent: str | None = None,
+        page_num: int = 1,
+        page_size: int = 15,
+    ) -> dict:
+        stmt = select(TaskExecCaseResult).where(
+            TaskExecCaseResult.record_id == record_id,
+            TaskExecCaseResult.is_delete == 0,
+        )
+        if case_name:
+            stmt = stmt.where(TaskExecCaseResult.case_name.like(f'%{case_name}%'))
+        if set_id:
+            stmt = stmt.where(TaskExecCaseResult.set_id == set_id)
+        if result_status is not None:
+            stmt = stmt.where(TaskExecCaseResult.result_status == result_status)
+        if agent:
+            stmt = stmt.where(
+                TaskExecCaseResult.agent_address.like(f'%{agent}%')
+                | TaskExecCaseResult.agent_id.like(f'%{agent}%')
+            )
+        total = (await db.scalar(select(func.count()).select_from(stmt.subquery()))) or 0
+        rows = (await db.scalars(
+            stmt.order_by(TaskExecCaseResult.end_time.desc(), TaskExecCaseResult.id.desc())
+            .offset((page_num - 1) * page_size)
+            .limit(page_size)
+        )).all()
+        set_ids = {row.set_id for row in rows if row.set_id}
+        set_names: dict[str, str] = {}
+        if set_ids:
+            set_names = {
+                row.set_id: row.set_name
+                for row in (await db.scalars(select(TestExecSet).where(TestExecSet.set_id.in_(set_ids)))).all()
+            }
+        case_ids = [row.case_id for row in rows if row.case_id]
+        step_stats: dict[str, tuple[int, int]] = {}
+        if case_ids:
+            step_rows = (await db.execute(
+                select(TaskExecStepResult.case_id, TaskExecStepResult.result_status, func.count())
+                .where(
+                    TaskExecStepResult.record_id == record_id,
+                    TaskExecStepResult.case_id.in_(case_ids),
+                    TaskExecStepResult.is_delete == 0,
+                )
+                .group_by(TaskExecStepResult.case_id, TaskExecStepResult.result_status)
+            )).all()
+            for case_id, status, count in step_rows:
+                total_steps, done_steps = step_stats.get(case_id, (0, 0))
+                total_steps += count
+                if int(status) in (1, 2, 3):
+                    done_steps += count
+                step_stats[case_id] = (total_steps, done_steps)
+        result_rows = []
+        for row in rows:
+            total_steps, done_steps = step_stats.get(row.case_id, (0, 0))
+            result_rows.append({
+                'id': row.id,
+                'recordId': row.record_id,
+                'taskId': row.task_id,
+                'setId': row.set_id,
+                'setName': set_names.get(row.set_id, row.set_id or ''),
+                'caseId': row.case_id,
+                'caseName': row.case_name,
+                'agentId': row.agent_id,
+                'agentAddress': row.agent_address,
+                'resultStatus': row.result_status,
+                'startTime': row.start_time,
+                'endTime': row.end_time,
+                'costTime': row.cost_time or 0,
+                'resultMessage': row.result_message,
+                'stepTotal': total_steps,
+                'stepDone': done_steps,
+                'stepProgress': round(done_steps * 100 / total_steps) if total_steps else 0,
+            })
+        return {
+            'rows': result_rows,
+            'total': total,
+            'pageNum': page_num,
+            'pageSize': page_size,
+        }
+
+    @classmethod
+    async def execution_case_steps(cls, db: AsyncSession, record_id: str, case_id: str | None) -> dict:
+        case_query = select(TaskExecCaseResult).where(
+            TaskExecCaseResult.record_id == record_id,
+            TaskExecCaseResult.is_delete == 0,
+        )
+        if case_id:
+            case_query = case_query.where(TaskExecCaseResult.case_id == case_id)
+        case_row = await db.scalar(case_query.order_by(TaskExecCaseResult.id.desc()).limit(1))
+        if not case_row:
+            raise ServiceException(message='用例执行结果不存在')
+        steps = (await db.scalars(
+            select(TaskExecStepResult)
+            .where(
+                TaskExecStepResult.record_id == record_id,
+                TaskExecStepResult.case_id == case_row.case_id,
+                TaskExecStepResult.is_delete == 0,
+            )
+            .order_by(TaskExecStepResult.step_sort, TaskExecStepResult.action_sort, TaskExecStepResult.id)
+        )).all()
+        step_type_labels = {210901: '函数', 210902: '条件', 210903: '循环', 210904: '断言'}
+        return {
+            'caseId': case_row.case_id,
+            'caseName': case_row.case_name,
+            'resultMessage': case_row.result_message,
+            'steps': [{
+                'id': row.id,
+                'stepId': row.step_id,
+                'stepSort': row.step_sort,
+                'stepNo': f'S{int(row.step_sort or 0):02d}' if row.step_sort else '',
+                'stepName': row.step_name,
+                'stepType': row.step_type,
+                'stepTypeLabel': step_type_labels.get(int(row.step_type or 0), '步骤'),
+                'resultStatus': row.result_status,
+                'costTime': row.cost_time or 0,
+                'agentAddress': row.agent_address,
+                'resultMessage': row.result_message,
+                'failPageData': row.fail_page_data,
+                'startTime': row.start_time,
+                'endTime': row.end_time,
+                'paramIn': '',
+                'paramOut': '',
+                'assertion': '',
+                'expectResult': '',
+                'actualResult': '',
+            } for row in steps],
+        }
+
+    @classmethod
+    async def execution_step_log(cls, db: AsyncSession, step_id: str) -> dict:
+        row = await db.get(TaskExecStepResult, step_id)
+        if not row:
+            row = await db.scalar(select(TaskExecStepResult).where(TaskExecStepResult.step_id == step_id).limit(1))
+        if not row or row.is_delete == 1:
+            raise ServiceException(message='步骤不存在')
+        return {
+            'id': row.id,
+            'stepId': row.step_id,
+            'stepName': row.step_name,
+            'resultStatus': row.result_status,
+            'resultMessage': row.result_message or '',
+            'failPageData': row.fail_page_data or '',
+            'agentAddress': row.agent_address,
+            'startTime': row.start_time,
+            'endTime': row.end_time,
+        }
+
+    @classmethod
+    async def execution_config(cls, db: AsyncSession, record_id: str) -> dict:
+        record = await db.get(TaskRunRecord, record_id)
+        if not record or record.is_delete == 1:
+            raise ServiceException(message='执行记录不存在')
+        task = await db.get(TestTask, record.task_id)
+        return {
+            'recordId': record.record_id,
+            'taskId': record.task_id,
+            'taskName': task.task_name if task else '',
+            'envId': record.env_id,
+            'agentIds': record.agent_ids or '',
+            'singleExecNumber': record.single_exec_number,
+            'errorRetryCount': record.error_retry_count,
+            'timeOut': record.time_out,
+            'taskSource': record.task_source,
+            'runType': record.run_type,
+            'createBy': record.create_by,
+            'createTime': record.create_time,
+        }
+
+    @classmethod
+    async def rerun_execution(cls, db: AsyncSession, record_id: str, user: CurrentUserModel | None) -> dict:
+        source = await db.get(TaskRunRecord, record_id)
+        if not source or source.is_delete == 1:
+            raise ServiceException(message='执行记录不存在')
+        task = await db.get(TestTask, source.task_id)
+        if not task or task.is_delete == 1:
+            raise ServiceException(message='任务不存在')
+        new_record_id = uuid4().hex
+        now = datetime.now()
+        new_record = TaskRunRecord(
+            record_id=new_record_id,
+            task_id=source.task_id,
+            project_id=source.project_id,
+            env_id=source.env_id,
+            error_retry_count=source.error_retry_count,
+            agent_ids=source.agent_ids,
+            single_exec_number=source.single_exec_number,
+            task_source=source.task_source,
+            task_status=1,
+            time_out=source.time_out,
+            create_time=now,
+            create_by=cls._user_name(user),
+            case_count=source.case_count,
+            run_type='rerun',
+            is_delete=0,
+        )
+        db.add(new_record)
+        set_results = (await db.scalars(
+            select(TaskExecSetResult).where(TaskExecSetResult.record_id == record_id, TaskExecSetResult.is_delete == 0)
+        )).all()
+        for index, item in enumerate(set_results, start=1):
+            db.add(TaskExecSetResult(
+                tsr_id=uuid4().hex,
+                record_id=new_record_id,
+                sort=item.sort or index,
+                time_out=item.time_out,
+                status=1,
+                case_num=item.case_num,
+                set_id=item.set_id,
+                task_id=item.task_id or source.task_id,
+                has_ui_case=item.has_ui_case,
+                is_delete=0,
+            ))
+        task.task_status = 1
+        task.update_by = cls._user_name(user)
+        task.update_time = now
+        await db.commit()
+        return {'recordId': new_record_id}
+
+    @classmethod
+    async def update_execution_status(cls, db: AsyncSession, record_id: str, task_status: int, user: CurrentUserModel | None) -> None:
+        if task_status not in (1, 2, 3, 4):
+            raise ServiceException(message='任务状态不正确')
+        record = await db.get(TaskRunRecord, record_id)
+        if not record or record.is_delete == 1:
+            raise ServiceException(message='执行记录不存在')
+        now = datetime.now()
+        record.task_status = task_status
+        if task_status == 4:
+            record.paused_time = now
+        elif task_status == 2:
+            record.recover_time = now
+            if not record.start_time:
+                record.start_time = now
+        elif task_status == 3:
+            record.end_time = now
+            if record.start_time:
+                record.cost_time = int((now - record.start_time).total_seconds())
+        task = await db.get(TestTask, record.task_id)
+        if task:
+            task.task_status = task_status
+            task.update_by = cls._user_name(user)
+            task.update_time = now
+        await db.commit()
+
+    @classmethod
+    async def history_list(
+        cls,
+        db: AsyncSession,
+        env_id: str | None = None,
+        start_time: str | None = None,
+        end_time: str | None = None,
+        page_num: int = 1,
+        page_size: int = 15,
+    ) -> dict:
+        stmt = select(TaskRunRecord).where(TaskRunRecord.is_delete == 0)
+        if env_id:
+            stmt = stmt.where(TaskRunRecord.env_id.like(f'%{env_id}%'))
+        if start_time:
+            try:
+                stmt = stmt.where(TaskRunRecord.start_time >= datetime.strptime(start_time[:10], '%Y-%m-%d'))
+            except ValueError:
+                pass
+        if end_time:
+            try:
+                end_dt = datetime.strptime(end_time[:10], '%Y-%m-%d')
+                if len(end_time) <= 10:
+                    end_dt = end_dt.replace(hour=23, minute=59, second=59)
+                stmt = stmt.where(TaskRunRecord.start_time <= end_dt)
+            except ValueError:
+                pass
+        total = (await db.scalar(select(func.count()).select_from(stmt.subquery()))) or 0
+        records = (await db.scalars(
+            stmt.order_by(TaskRunRecord.start_time.desc(), TaskRunRecord.create_time.desc())
+            .offset((page_num - 1) * page_size)
+            .limit(page_size)
+        )).all()
+        task_ids = list({row.task_id for row in records})
+        task_names = {}
+        if task_ids:
+            task_names = {
+                row.task_id: row.task_name
+                for row in (await db.scalars(select(TestTask).where(TestTask.task_id.in_(task_ids)))).all()
+            }
+        record_ids = [row.record_id for row in records]
+        set_counts: dict[str, int] = {}
+        case_stats: dict[str, dict] = {
+            rid: {'total': 0, 'success': 0, 'fail': 0, 'error': 0} for rid in record_ids
+        }
+        if record_ids:
+            set_rows = (await db.execute(
+                select(TaskExecSetResult.record_id, func.count())
+                .where(TaskExecSetResult.record_id.in_(record_ids), TaskExecSetResult.is_delete == 0)
+                .group_by(TaskExecSetResult.record_id)
+            )).all()
+            set_counts = dict(set_rows)
+            case_rows = (await db.execute(
+                select(TaskExecCaseResult.record_id, TaskExecCaseResult.result_status, func.count())
+                .where(TaskExecCaseResult.record_id.in_(record_ids), TaskExecCaseResult.is_delete == 0)
+                .group_by(TaskExecCaseResult.record_id, TaskExecCaseResult.result_status)
+            )).all()
+            key_map = {1: 'success', 2: 'fail', 3: 'error'}
+            for rid, status, count in case_rows:
+                case_stats[rid]['total'] += count
+                if int(status) in key_map:
+                    case_stats[rid][key_map[int(status)]] += count
+        result_rows = []
+        for row in records:
+            stats = case_stats.get(row.record_id, {'total': 0, 'success': 0, 'fail': 0, 'error': 0})
+            agent_count = len([item for item in (row.agent_ids or '').split(',') if item.strip()])
+            result_rows.append({
+                'recordId': row.record_id,
+                'taskId': row.task_id,
+                'taskName': task_names.get(row.task_id, row.task_id),
+                'startTime': row.start_time,
+                'endTime': row.end_time,
+                'envId': row.env_id,
+                'agentIds': row.agent_ids or '',
+                'agentCount': agent_count,
+                'costTime': row.cost_time or 0,
+                'taskStatus': row.task_status,
+                'setCount': set_counts.get(row.record_id, 0),
+                'caseCount': row.case_count or stats['total'],
+                'successCount': stats['success'],
+                'failCount': stats['fail'],
+                'errorCount': stats['error'],
+                'createTime': row.create_time,
+                'createBy': row.create_by,
+            })
+        return {
+            'rows': result_rows,
+            'total': total,
+            'pageNum': page_num,
+            'pageSize': page_size,
+        }
+
+    @classmethod
+    async def delete_history(cls, db: AsyncSession, record_ids: list[str], user: CurrentUserModel | None) -> int:
+        ids = [item.strip() for item in record_ids if item and item.strip()]
+        if not ids:
+            return 0
+        await db.execute(update(TaskRunRecord).where(TaskRunRecord.record_id.in_(ids)).values(is_delete=1))
+        await db.execute(update(TaskExecSetResult).where(TaskExecSetResult.record_id.in_(ids)).values(is_delete=1))
+        await db.execute(update(TaskExecCaseResult).where(TaskExecCaseResult.record_id.in_(ids)).values(is_delete=1))
+        await db.execute(update(TaskExecStepResult).where(TaskExecStepResult.record_id.in_(ids)).values(is_delete=1))
+        await db.execute(update(TaskAlarm).where(TaskAlarm.record_id.in_(ids)).values(is_delete=1))
+        await db.commit()
+        return len(ids)

@@ -23,6 +23,7 @@
 
       <div class="toolbar">
         <el-button type="primary" icon="Plus" v-hasPermi="['autotest:task:add']" @click="openAdd">新增</el-button>
+        <el-button icon="Clock" v-hasPermi="['autotest:task:list']" @click="openHistory">历史统计</el-button>
         <el-button v-hasPermi="['autotest:task:reset']" :disabled="!selectedIds.length" @click="handleReset">任务重置</el-button>
         <el-button type="danger" plain icon="Delete" v-hasPermi="['autotest:task:remove']" :disabled="!selectedIds.length" @click="handleBatchDelete">删除</el-button>
         <span v-if="selectedIds.length" class="selected-tip">已选 {{ selectedIds.length }} 项</span>
@@ -287,6 +288,11 @@
           <template #default="{ row }">{{ formatDuration(row.costTime) }}</template>
         </el-table-column>
         <el-table-column prop="createBy" label="执行人" width="90" />
+        <el-table-column label="操作" width="90" align="center">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openExecutionDetail(row)">详情</el-button>
+          </template>
+        </el-table-column>
       </el-table>
       <template #footer><el-button type="primary" @click="recordsVisible = false">关闭</el-button></template>
     </el-dialog>
@@ -698,6 +704,15 @@ function openMonitor(row) {
       ...(row.latestRecordId ? { recordId: row.latestRecordId } : {})
     }
   })
+}
+
+function openHistory() {
+  router.push('/autotest/task/history')
+}
+
+function openExecutionDetail(record) {
+  recordsVisible.value = false
+  router.push({ path: '/autotest/task/execution-detail', query: { recordId: record.recordId } })
 }
 
 load()

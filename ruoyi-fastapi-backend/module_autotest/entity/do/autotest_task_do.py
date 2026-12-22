@@ -74,6 +74,7 @@ class TaskExecSetResult(Base):
     set_id = Column(String(50))
     task_id = Column(String(50))
     has_ui_case = Column(SmallInteger, nullable=False, default=0, server_default='0')
+    is_delete = Column(SmallInteger, nullable=False, default=0, server_default='0')
 
 
 class TaskExecCaseResult(Base):
@@ -104,6 +105,7 @@ class TaskExecCaseResult(Base):
     update_time = Column(DateTime, default=datetime.now, onupdate=datetime.now)
     overload_num = Column(Integer, nullable=False, default=0, server_default='0')
     step_type = Column(Integer, nullable=False, default=210901, server_default='210901')
+    is_delete = Column(SmallInteger, nullable=False, default=0, server_default='0')
 
 
 class TaskExecStepResult(Base):
@@ -130,8 +132,9 @@ class TaskExecStepResult(Base):
     step_sort = Column(Integer)
     action_sort = Column(Integer)
     screen_minio_id = Column(Integer)
-    step_type = Column(SmallInteger)
+    step_type = Column(Integer)
     fail_page_data = Column(Text)
+    is_delete = Column(SmallInteger, nullable=False, default=0, server_default='0')
 
 
 class TaskAlarm(Base):
@@ -141,6 +144,7 @@ class TaskAlarm(Base):
     record_id = Column(String(50), index=True)
     alarm_info = Column(Text)
     create_time = Column(DateTime, default=datetime.now)
+    is_delete = Column(SmallInteger, nullable=False, default=0, server_default='0')
 
 
 class TestExecSet(Base):

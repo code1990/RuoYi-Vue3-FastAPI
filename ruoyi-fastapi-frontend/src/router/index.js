@@ -211,6 +211,34 @@ export const constantRoutes = [
 
 export const dynamicRoutes = [
   {
+    path: '/autotest/task/execution-detail',
+    component: Layout,
+    hidden: true,
+    permissions: ['autotest:task:list'],
+    children: [
+      {
+        path: '',
+        component: () => import('@/views/automation-test/task/executionDetail.vue'),
+        name: 'AutoTestTaskExecutionDetail',
+        meta: { title: '执行详情', activeMenu: '/project-implementation/automation-test/task' }
+      }
+    ]
+  },
+  {
+    path: '/autotest/task/history',
+    component: Layout,
+    hidden: true,
+    permissions: ['autotest:task:list'],
+    children: [
+      {
+        path: '',
+        component: () => import('@/views/automation-test/task/history.vue'),
+        name: 'AutoTestTaskHistory',
+        meta: { title: '历史统计', activeMenu: '/project-implementation/automation-test/task' }
+      }
+    ]
+  },
+  {
     path: '/autotest/task/monitor',
     component: Layout,
     hidden: true,

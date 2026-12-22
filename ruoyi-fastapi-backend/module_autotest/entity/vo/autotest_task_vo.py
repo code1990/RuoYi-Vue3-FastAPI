@@ -33,3 +33,22 @@ class TaskStatusModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     task_status: int
+
+
+class ExecutionStatusModel(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    record_id: str
+    task_status: int
+
+
+class RecordIdsModel(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    record_ids: list[str] = Field(default_factory=list)
+
+
+class ExecutionRerunModel(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    record_id: str
