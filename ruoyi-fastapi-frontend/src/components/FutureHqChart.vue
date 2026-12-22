@@ -127,10 +127,20 @@ function destroy() {
   chart = null
   if (element.value) element.value.replaceChildren()
 }
+function loadHqChart() {
+  hqChartPromise ||= fetch(hqChartUrl).then(response => {
+    if (!response.ok) throw new Error('hqchart load failed: ' + response.status)
+    return response.text()
+  }).then(text => {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }))
+    return import(/* @vite-ignore */ url).then(module => module.default)
+  })
+  return hqChartPromise
+}
 async function create() {
   destroy()
   if (!element.value || !props.contractCode) return
-  const HQChart = await (hqChartPromise ||= import(/* @vite-ignore */ hqChartUrl).then(module => module.default))
+  const HQChart = await loadHqChart()
   if (!window.__futureKdjRegistered) { registerKdjSignals(HQChart.JSIndexScript); window.__futureKdjRegistered = true }
   HQChart.JSChart.GetResource().FrameLogo.Text = null
   chart = HQChart.JSChart.Init(element.value)
