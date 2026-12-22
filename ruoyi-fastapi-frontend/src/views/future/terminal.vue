@@ -1,5 +1,5 @@
 <template>
-  <main class="terminal" v-loading="loading">
+  <main class="terminal">
     <header class="terminal-header">
       <div class="brand"><span class="brand-mark">AI</span><div><strong>期货 AI 交易终端</strong><small>FUTURES INTELLIGENCE WORKSTATION</small></div></div>
       <nav class="module-nav" aria-label="终端功能">
@@ -59,7 +59,7 @@
 </template>
 
 <script setup name="FutureTerminal">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listFutureQuote } from '@/api/future/market'
 import { listFutureRelations } from '@/api/future/relation'
@@ -84,7 +84,7 @@ const modules = [
 ]
 const route = useRoute(), router = useRouter()
 const activeModule = computed(() => modules.some(item => item.id === route.params.module) ? route.params.module : 'market')
-const domestic = ref([]), overseas = ref([]), relations = ref([]), selectedCode = ref(''), loading = ref(false), requestError = ref(false), updatedAt = ref('—')
+const domestic = ref([]), overseas = ref([]), relations = ref([]), selectedCode = ref(''), requestError = ref(false), updatedAt = ref('—')
 const activeItem = computed(() => modules.find(item => item.id === activeModule.value))
 const sortedDomestic = computed(() => [...domestic.value].sort((a, b) => Number(b.pxChangeRate || 0) - Number(a.pxChangeRate || 0)))
 const selectedQuote = computed(() => domestic.value.find(item => item.contractCode === selectedCode.value) || sortedDomestic.value[0])
@@ -100,10 +100,8 @@ function signed(value) { return value === null || value === undefined ? '—' : 
 function trendClass(value) { return Number(value) > 0 ? 'rise' : Number(value) < 0 ? 'fall' : 'flat' }
 function goTo(module) { router.push(module === 'market' ? '/future-terminal' : `/future-terminal/${module}`) }
 function updateTime() { updatedAt.value = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date()) }
-async function loadQuotes() { loading.value = true; requestError.value = false; try { const [domesticResponse, overseasResponse] = await Promise.all([listFutureQuote({ scope: 'domestic', pageNum: 1, pageSize: 100 }), listFutureQuote({ scope: 'overseas', pageNum: 1, pageSize: 100 })]); domestic.value = domesticResponse.data?.rows || []; overseas.value = overseasResponse.data?.rows || []; relations.value = (await listFutureRelations().catch(() => ({ data: [] }))).data || []; if (!domestic.value.some(item => item.contractCode === selectedCode.value)) selectedCode.value = domestic.value[0]?.contractCode || ''; updateTime() } catch { requestError.value = true } finally { loading.value = false } }
-let timer
-onMounted(() => { loadQuotes(); timer = window.setInterval(loadQuotes, 30000) })
-onBeforeUnmount(() => window.clearInterval(timer))
+async function loadQuotes() { requestError.value = false; try { const [domesticResponse, overseasResponse] = await Promise.all([listFutureQuote({ scope: 'domestic', pageNum: 1, pageSize: 100 }), listFutureQuote({ scope: 'overseas', pageNum: 1, pageSize: 100 })]); domestic.value = domesticResponse.data?.rows || []; overseas.value = overseasResponse.data?.rows || []; relations.value = (await listFutureRelations().catch(() => ({ data: [] }))).data || []; if (!domestic.value.some(item => item.contractCode === selectedCode.value)) selectedCode.value = domestic.value[0]?.contractCode || ''; updateTime() } catch { requestError.value = true } }
+onMounted(() => { loadQuotes() })
 watch(() => route.params.module, module => { if (module && !modules.some(item => item.id === module)) router.replace('/future-terminal') })
 </script>
 

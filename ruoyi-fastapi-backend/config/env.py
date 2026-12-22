@@ -33,6 +33,9 @@ class AppSettings(BaseSettings):
     test_auto_login_enabled: bool = False
     test_auto_login_username: str = ''
     test_auto_login_password: str = ''
+    app_auto_login_enabled: bool = False
+    app_auto_login_username: str = ''
+    app_auto_login_password: str = ''
     stock_stat_db_path: str = ''
     future_stat_db_path: str = '/root/data/disk/future_cron/future_stat.db'
 
@@ -52,6 +55,14 @@ class AppSettings(BaseSettings):
             and self.test_auto_login_enabled
             and bool(self.test_auto_login_username)
             and bool(self.test_auto_login_password)
+        )
+
+    @property
+    def app_auto_login_available(self) -> bool:
+        return (
+            self.app_auto_login_enabled
+            and bool(self.app_auto_login_username)
+            and bool(self.app_auto_login_password)
         )
 
 

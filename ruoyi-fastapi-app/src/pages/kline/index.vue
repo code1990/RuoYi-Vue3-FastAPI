@@ -60,9 +60,9 @@ function fillMinuteRows(rows) {
     const toMinute = value => { const time = Number(String(value).slice(8)); return Math.floor(time / 100) * 60 + time % 100; };
     const daytime = items.filter(item => toMinute(item.time) >= 540 && toMinute(item.time) <= 900);
     if (!daytime.length) return items;
-    const points = new Map(daytime.map(item => [toMinute(item.time), item])); const date = String(daytime[0].time).slice(0, 8); let previous = daytime[0]; const filled = [];
+    const points = new Map(daytime.map(item => [toMinute(item.time), item])); const firstMinute = Math.min(...points.keys()); const lastMinute = Math.max(...points.keys()); const date = String(daytime[0].time).slice(0, 8); let previous = daytime[0]; const filled = [];
     // 日盘线材时间：09:00–10:15、10:31–11:30、13:31–15:00。
-    [[540, 615], [631, 690], [811, 900]].forEach(([start, end]) => { for (let minute = start; minute <= end; minute += 1) { const current = points.get(minute); if (current) previous = current; else { const hour = String(Math.floor(minute / 60)).padStart(2, "0"); const second = String(minute % 60).padStart(2, "0"); previous = { ...previous, time: Number(`${date}${hour}${second}`), open: previous.close, high: previous.close, low: previous.close, volume: 0, turnover: 0 }; } filled.push(previous); } });
+    [[540, 615], [631, 690], [811, 900]].forEach(([start, end]) => { for (let minute = Math.max(start, firstMinute); minute <= Math.min(end, lastMinute); minute += 1) { const current = points.get(minute); if (current) previous = current; else { const hour = String(Math.floor(minute / 60)).padStart(2, "0"); const second = String(minute % 60).padStart(2, "0"); previous = { ...previous, time: Number(`${date}${hour}${second}`), open: previous.close, high: previous.close, low: previous.close, volume: 0, turnover: 0 }; } filled.push(previous); } });
     return [...items.filter(item => toMinute(item.time) < 540 || toMinute(item.time) > 900), ...filled].sort((left, right) => Number(left.time) - Number(right.time));
   });
 }
@@ -100,7 +100,7 @@ function createChart() {
   registerKdjSignals(HQChart.JSIndexScript);
   const target = document.getElementById("future-hqchart"); if (!target || chart) return; target.innerHTML = "";
   HQChart.JSChart.GetResource().FrameLogo.Text = null;
-  chart = HQChart.JSChart.Init(target); const option = isMinuteView.value ? { Type: "分钟走势图", Symbol: hqSymbol(code.value), DayCount: period.value === "5d" ? 5 : 1, Windows: [{ Index: minuteIndicators.includes(indicator.value) ? indicator.value : "MACD" }], MinuteVol: { BarColorType: 0 }, Border: { Left: 0, Right: 0, Top: 0, Bottom: 20 }, IsAutoUpdate: false, IsShowRightMenu: false, NetworkFilter: network } : { Type: "历史K线图", Symbol: hqSymbol(code.value), Windows: windows(), KLine: { Period: hqPeriod[period.value], PageSize: 15, RightSpaceCount: 0 }, Border: { Left: 0, Right: 0, Top: 0, Bottom: 20 }, Frame: [{ IsShowRightText: false }, { IsShowRightText: false }, { IsShowRightText: false }], CorssCursorInfo: { Left: 0, Right: 0 }, IsAutoUpdate: false, IsShowRightMenu: false, NetworkFilter: network }; chart.SetOption(option);
+  chart = HQChart.JSChart.Init(target); const option = isMinuteView.value ? { Type: "分钟走势图", Symbol: hqSymbol(code.value), DayCount: period.value === "5d" ? 5 : 1, Windows: [{ Index: minuteIndicators.includes(indicator.value) ? indicator.value : "MACD" }], MinuteVol: { BarColorType: 0 }, Border: { Left: 0, Right: 0, Top: 0, Bottom: 20 }, IsAutoUpdate: false, IsShowRightMenu: false, NetworkFilter: network } : { Type: "历史K线图", Symbol: hqSymbol(code.value), IsApiPeriod: true, Windows: windows(), KLine: { Period: hqPeriod[period.value], PageSize: 15, RightSpaceCount: 0 }, Border: { Left: 0, Right: 0, Top: 0, Bottom: 20 }, Frame: [{ IsShowRightText: false }, { IsShowRightText: false }, { IsShowRightText: false }], CorssCursorInfo: { Left: 0, Right: 0 }, IsAutoUpdate: false, IsShowRightMenu: false, NetworkFilter: network }; chart.SetOption(option);
   // #endif
   // #ifdef APP-PLUS
   const control = appChart.value; if (!control) return;
@@ -111,7 +111,7 @@ function createChart() {
     control.Minute.Option = { Type: "分钟走势图", Symbol: control.Symbol, DayCount: period.value === "5d" ? 5 : 1, Windows: [{ Index: minuteIndicators.includes(indicator.value) ? indicator.value : "MACD" }], MinuteVol: { BarColorType: 0 }, Border: { Left: 0, Right: 0, Top: 0, Bottom: 20 }, IsAutoUpdate: false, IsShowRightMenu: false, NetworkFilter: network };
     control.ChartType = "Minute";
   } else {
-    control.KLine.Option = { Type: "历史K线图", Symbol: control.Symbol, Windows: windows(), KLine: { Period: hqPeriod[period.value], PageSize: 15, RightSpaceCount: 0 }, Border: { Left: 0, Right: 0, Top: 0, Bottom: 20 }, Frame: [{ IsShowRightText: false }, { IsShowRightText: false }, { IsShowRightText: false }], CorssCursorInfo: { Left: 0, Right: 0 }, IsAutoUpdate: false, IsShowRightMenu: false, NetworkFilter: network };
+    control.KLine.Option = { Type: "历史K线图", Symbol: control.Symbol, IsApiPeriod: true, Windows: windows(), KLine: { Period: hqPeriod[period.value], PageSize: 15, RightSpaceCount: 0 }, Border: { Left: 0, Right: 0, Top: 0, Bottom: 20 }, Frame: [{ IsShowRightText: false }, { IsShowRightText: false }, { IsShowRightText: false }], CorssCursorInfo: { Left: 0, Right: 0 }, IsAutoUpdate: false, IsShowRightMenu: false, NetworkFilter: network };
     control.ChartType = "KLine";
   }
   control.OnSize(); control.CreateHQChart();

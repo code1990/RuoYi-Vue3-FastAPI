@@ -43,7 +43,13 @@ async def login(
     system_captcha_enabled = (
         await request.app.state.redis.get(f'{RedisInitKeyConfig.SYS_CONFIG.key}:sys.account.captchaEnabled') == 'true'
     )
-    captcha_enabled = AppConfig.is_captcha_enabled(system_captcha_enabled)
+    app_auto_login = (
+        request.headers.get('x-app-auto-login') == '1'
+        and AppConfig.app_auto_login_available
+        and form_data.username == AppConfig.app_auto_login_username
+        and form_data.password == AppConfig.app_auto_login_password
+    )
+    captcha_enabled = False if app_auto_login else AppConfig.is_captcha_enabled(system_captcha_enabled)
     user = UserLogin(
         userName=form_data.username,
         password=form_data.password,

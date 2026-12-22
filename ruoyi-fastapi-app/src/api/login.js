@@ -10,6 +10,7 @@ export function login(username, password) {
     url: "/login",
     header: {
       "Content-Type": "application/x-www-form-urlencoded",
+      "X-App-Auto-Login": "1",
     },
     headers: {
       isToken: false,
