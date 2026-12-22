@@ -11,6 +11,7 @@ from common.vo import DataResponseModel, ResponseBaseModel
 from module_admin.entity.vo.user_vo import CurrentUserModel
 from module_autotest.entity.vo.autotest_case_vo import CaseModel, CaseTagModel, CaseTreeModel, RunModel, TestSetModel
 from module_autotest.entity.vo.autotest_function_vo import AiGenerateModel, FunctionModel, FunctionTagModel
+from module_autotest.entity.vo.autotest_project_vo import ProjectModel
 from module_autotest.entity.vo.autotest_task_vo import (
     ExecutionRerunModel,
     ExecutionStatusModel,
@@ -22,6 +23,7 @@ from module_autotest.entity.vo.autotest_task_vo import (
 from module_autotest.entity.vo.autotest_variable_vo import VariableModel, VariableTreeModel
 from module_autotest.service.autotest_case_service import AutoTestCaseService
 from module_autotest.service.autotest_function_service import AutoTestFunctionService
+from module_autotest.service.autotest_project_service import AutoTestProjectService
 from module_autotest.service.autotest_task_service import AutoTestTaskService
 from module_autotest.service.autotest_variable_service import AutoTestVariableService
 from utils.response_util import ResponseUtil
@@ -1009,6 +1011,103 @@ async def testset_delete(
     user: Annotated[CurrentUserModel, CurrentUserDependency()],
 ) -> Response:
     await AutoTestCaseService.delete_testsets(db, ids, user)
+    return ResponseUtil.success(msg='删除成功')
+
+
+@autotest_controller.get(
+    '/project/devProjects',
+    response_model=DataResponseModel[list[dict]],
+    summary='搜索关联研发项目',
+    dependencies=[UserInterfaceAuthDependency('autotest:project:list')],
+)
+async def project_dev_list(keyword: Annotated[str | None, Query(max_length=100)] = None) -> Response:
+    return ResponseUtil.success(data=await AutoTestProjectService.dev_projects(keyword))
+
+
+@autotest_controller.get(
+    '/project/users',
+    response_model=DataResponseModel[list[dict]],
+    summary='查询项目经理候选用户',
+    dependencies=[UserInterfaceAuthDependency('autotest:project:list')],
+)
+async def project_users(db: Annotated[AsyncSession, DBSessionDependency()]) -> Response:
+    return ResponseUtil.success(data=await AutoTestProjectService.users(db))
+
+
+@autotest_controller.get(
+    '/project/list',
+    response_model=DataResponseModel[dict],
+    summary='查询项目列表',
+    dependencies=[UserInterfaceAuthDependency('autotest:project:list')],
+)
+async def project_list(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    keyword: Annotated[str | None, Query()] = None,
+    status: Annotated[str | None, Query()] = None,
+    project_type: Annotated[str | None, Query(alias='type')] = None,
+    page_num: Annotated[int, Query(alias='pageNum', ge=1)] = 1,
+    page_size: Annotated[int, Query(alias='pageSize', ge=1, le=500)] = 15,
+) -> Response:
+    data = await AutoTestProjectService.page_list(db, page_num, page_size, keyword, status, project_type)
+    return ResponseUtil.success(
+        rows=data['rows'],
+        dict_content={'total': data['total'], 'pageNum': data['pageNum'], 'pageSize': data['pageSize']},
+    )
+
+
+@autotest_controller.get(
+    '/project/{p_sid}',
+    response_model=DataResponseModel[dict],
+    summary='查询项目详情',
+    dependencies=[UserInterfaceAuthDependency('autotest:project:list')],
+)
+async def project_detail(
+    p_sid: Annotated[str, Path(alias='p_sid')],
+    db: Annotated[AsyncSession, DBSessionDependency()],
+) -> Response:
+    return ResponseUtil.success(data=await AutoTestProjectService.detail(db, p_sid))
+
+
+@autotest_controller.post(
+    '/project',
+    response_model=DataResponseModel[dict],
+    summary='新增项目',
+    dependencies=[UserInterfaceAuthDependency('autotest:project:add')],
+)
+async def project_add(
+    data: ProjectModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='新增成功', data=await AutoTestProjectService.add(db, data, user))
+
+
+@autotest_controller.put(
+    '/project',
+    response_model=DataResponseModel[dict],
+    summary='编辑项目',
+    dependencies=[UserInterfaceAuthDependency('autotest:project:edit')],
+)
+async def project_update(
+    data: ProjectModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='更新成功', data=await AutoTestProjectService.update_project(db, data, user))
+
+
+@autotest_controller.delete(
+    '/project/{ids}',
+    response_model=ResponseBaseModel,
+    summary='删除项目',
+    dependencies=[UserInterfaceAuthDependency('autotest:project:remove')],
+)
+async def project_delete(
+    ids: Annotated[str, Path()],
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    await AutoTestProjectService.delete_projects(db, ids, user)
     return ResponseUtil.success(msg='删除成功')
 
 
