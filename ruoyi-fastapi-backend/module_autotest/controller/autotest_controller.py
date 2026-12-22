@@ -10,8 +10,10 @@ from common.router import APIRouterPro
 from common.vo import DataResponseModel, ResponseBaseModel
 from module_admin.entity.vo.user_vo import CurrentUserModel
 from module_autotest.entity.vo.autotest_function_vo import AiGenerateModel, FunctionModel, FunctionTagModel
+from module_autotest.entity.vo.autotest_task_vo import TaskExecuteModel, TaskModel, TaskStatusModel
 from module_autotest.entity.vo.autotest_variable_vo import VariableModel, VariableTreeModel
 from module_autotest.service.autotest_function_service import AutoTestFunctionService
+from module_autotest.service.autotest_task_service import AutoTestTaskService
 from module_autotest.service.autotest_variable_service import AutoTestVariableService
 from utils.response_util import ResponseUtil
 
@@ -25,7 +27,6 @@ autotest_controller = APIRouterPro(
 PLACEHOLDER_MODULES = (
     ('scenario', '场景管理'),
     ('case', '用例管理'),
-    ('task', '任务管理'),
     ('config', '配置管理'),
     ('param', '参数配置'),
 )
@@ -315,6 +316,277 @@ async def variable_delete(
 ) -> Response:
     await AutoTestVariableService.delete_variables(db, ids, user)
     return ResponseUtil.success(msg='删除成功')
+
+
+@autotest_controller.get(
+    '/task/exec-set/list',
+    response_model=DataResponseModel[dict],
+    summary='查询可选执行集',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:list')],
+)
+async def task_exec_set_list(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    set_name: Annotated[str | None, Query(alias='setName')] = None,
+    project_id: Annotated[str | None, Query(alias='projectId')] = None,
+    page_num: Annotated[int, Query(alias='pageNum', ge=1)] = 1,
+    page_size: Annotated[int, Query(alias='pageSize', ge=1, le=500)] = 15,
+) -> Response:
+    data = await AutoTestTaskService.exec_set_list(db, page_num, page_size, set_name, project_id)
+    return ResponseUtil.success(
+        rows=data['rows'],
+        dict_content={'total': data['total'], 'pageNum': data['pageNum'], 'pageSize': data['pageSize']},
+    )
+
+
+@autotest_controller.get(
+    '/task/list',
+    response_model=DataResponseModel[dict],
+    summary='查询测试任务列表',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:list')],
+)
+async def task_list(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    task_name: Annotated[str | None, Query(alias='taskName')] = None,
+    task_status: Annotated[int | None, Query(alias='taskStatus')] = None,
+    task_type: Annotated[int | None, Query(alias='taskType')] = None,
+    project_id: Annotated[str | None, Query(alias='projectId')] = None,
+    page_num: Annotated[int, Query(alias='pageNum', ge=1)] = 1,
+    page_size: Annotated[int, Query(alias='pageSize', ge=1, le=500)] = 15,
+) -> Response:
+    data = await AutoTestTaskService.page_list(db, page_num, page_size, task_name, task_status, task_type, project_id)
+    return ResponseUtil.success(
+        rows=data['rows'],
+        dict_content={'total': data['total'], 'pageNum': data['pageNum'], 'pageSize': data['pageSize']},
+    )
+
+
+@autotest_controller.get(
+    '/task/records',
+    response_model=DataResponseModel[list[dict]],
+    summary='查询任务执行记录',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:list')],
+)
+async def task_records(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    task_id: Annotated[str, Query(alias='taskId')],
+) -> Response:
+    return ResponseUtil.success(data=await AutoTestTaskService.records(db, task_id))
+
+
+@autotest_controller.get(
+    '/task/monitor/overview',
+    response_model=DataResponseModel[dict],
+    summary='查询任务监控概览',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:list')],
+)
+async def task_monitor_overview(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    record_id: Annotated[str | None, Query(alias='recordId')] = None,
+    task_id: Annotated[str | None, Query(alias='taskId')] = None,
+) -> Response:
+    return ResponseUtil.success(data=await AutoTestTaskService.monitor_overview(db, record_id, task_id))
+
+
+@autotest_controller.get(
+    '/task/monitor/efficiency',
+    response_model=DataResponseModel[list[dict]],
+    summary='查询执行效率趋势',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:list')],
+)
+async def task_monitor_efficiency(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    record_id: Annotated[str, Query(alias='recordId')],
+) -> Response:
+    return ResponseUtil.success(data=await AutoTestTaskService.monitor_efficiency(db, record_id))
+
+
+@autotest_controller.get(
+    '/task/monitor/result-distribution',
+    response_model=DataResponseModel[dict],
+    summary='查询执行结果分布',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:list')],
+)
+async def task_monitor_result_distribution(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    record_id: Annotated[str, Query(alias='recordId')],
+) -> Response:
+    return ResponseUtil.success(data=await AutoTestTaskService.monitor_result_distribution(db, record_id))
+
+
+@autotest_controller.get(
+    '/task/monitor/agent-resources',
+    response_model=DataResponseModel[dict],
+    summary='查询执行机资源',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:list')],
+)
+async def task_monitor_agent_resources(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    record_id: Annotated[str | None, Query(alias='recordId')] = None,
+    task_id: Annotated[str | None, Query(alias='taskId')] = None,
+) -> Response:
+    return ResponseUtil.success(data=await AutoTestTaskService.monitor_agent_resources(db, record_id, task_id))
+
+
+@autotest_controller.get(
+    '/task/monitor/set-distribution',
+    response_model=DataResponseModel[list[dict]],
+    summary='查询执行集分布',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:list')],
+)
+async def task_monitor_set_distribution(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    record_id: Annotated[str, Query(alias='recordId')],
+) -> Response:
+    return ResponseUtil.success(data=await AutoTestTaskService.monitor_set_distribution(db, record_id))
+
+
+@autotest_controller.get(
+    '/task/monitor/alarms',
+    response_model=DataResponseModel[list[dict]],
+    summary='查询任务告警',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:list')],
+)
+async def task_monitor_alarms(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    record_id: Annotated[str, Query(alias='recordId')],
+) -> Response:
+    return ResponseUtil.success(data=await AutoTestTaskService.monitor_alarms(db, record_id))
+
+
+@autotest_controller.get(
+    '/task/monitor/case-results',
+    response_model=DataResponseModel[dict],
+    summary='查询用例执行结果',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:list')],
+)
+async def task_monitor_case_results(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    record_id: Annotated[str, Query(alias='recordId')],
+    result_status: Annotated[int | None, Query(alias='resultStatus')] = None,
+    page_num: Annotated[int, Query(alias='pageNum', ge=1)] = 1,
+    page_size: Annotated[int, Query(alias='pageSize', ge=1, le=500)] = 20,
+) -> Response:
+    data = await AutoTestTaskService.monitor_case_results(db, record_id, result_status, page_num, page_size)
+    return ResponseUtil.success(
+        rows=data['rows'],
+        dict_content={'total': data['total'], 'pageNum': data['pageNum'], 'pageSize': data['pageSize']},
+    )
+
+
+@autotest_controller.get(
+    '/task/monitor/logs',
+    response_model=DataResponseModel[list[dict]],
+    summary='查询任务动态日志',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:list')],
+)
+async def task_monitor_logs(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    record_id: Annotated[str, Query(alias='recordId')],
+) -> Response:
+    return ResponseUtil.success(data=await AutoTestTaskService.monitor_logs(db, record_id))
+
+
+@autotest_controller.post(
+    '/task/reset',
+    response_model=ResponseBaseModel,
+    summary='批量重置任务状态',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:reset')],
+)
+async def task_reset(
+    data: dict,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    ids = ','.join(data.get('ids') or []) if isinstance(data.get('ids'), list) else str(data.get('ids') or '')
+    count = await AutoTestTaskService.reset_tasks(db, ids, user)
+    return ResponseUtil.success(msg=f'已重置 {count} 个任务')
+
+
+@autotest_controller.get(
+    '/task/{task_id}',
+    response_model=DataResponseModel[dict],
+    summary='查询任务详情',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:list')],
+)
+async def task_detail(
+    task_id: Annotated[str, Path(alias='task_id')],
+    db: Annotated[AsyncSession, DBSessionDependency()],
+) -> Response:
+    return ResponseUtil.success(data=await AutoTestTaskService.detail(db, task_id))
+
+
+@autotest_controller.post(
+    '/task',
+    response_model=DataResponseModel[dict],
+    summary='新增任务',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:add')],
+)
+async def task_add(
+    data: TaskModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='新增成功', data=await AutoTestTaskService.add(db, data, user))
+
+
+@autotest_controller.put(
+    '/task',
+    response_model=DataResponseModel[dict],
+    summary='编辑任务',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:edit')],
+)
+async def task_update(
+    data: TaskModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='更新成功', data=await AutoTestTaskService.update_task(db, data, user))
+
+
+@autotest_controller.delete(
+    '/task/{ids}',
+    response_model=ResponseBaseModel,
+    summary='删除任务',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:remove')],
+)
+async def task_delete(
+    ids: Annotated[str, Path()],
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    await AutoTestTaskService.delete_tasks(db, ids, user)
+    return ResponseUtil.success(msg='删除成功')
+
+
+@autotest_controller.post(
+    '/task/{task_id}/execute',
+    response_model=DataResponseModel[dict],
+    summary='执行任务',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:execute')],
+)
+async def task_execute(
+    task_id: Annotated[str, Path(alias='task_id')],
+    data: TaskExecuteModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='任务已开始执行', data=await AutoTestTaskService.execute(db, task_id, data, user))
+
+
+@autotest_controller.post(
+    '/task/{task_id}/status',
+    response_model=ResponseBaseModel,
+    summary='更新任务状态',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:edit')],
+)
+async def task_status(
+    task_id: Annotated[str, Path(alias='task_id')],
+    data: TaskStatusModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    await AutoTestTaskService.update_status(db, task_id, data.task_status, user)
+    return ResponseUtil.success(msg='状态已更新')
 
 
 def _register_placeholder_list(module_path: str, module_name: str) -> None:
