@@ -7,13 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from exceptions.exception import ServiceException
 from module_admin.entity.vo.user_vo import CurrentUserModel
+from module_autotest.entity.do.autotest_case_do import TestSet
 from module_autotest.entity.do.autotest_task_do import (
     TaskAlarm,
     TaskExecCaseResult,
     TaskExecSetResult,
     TaskExecStepResult,
     TaskRunRecord,
-    TestExecSet,
     TestTask,
     TestTaskExecSet,
 )
@@ -51,19 +51,19 @@ class AutoTestTaskService:
         if not set_ids:
             return []
         sets = {
-            row.set_id: row
-            for row in (await db.scalars(select(TestExecSet).where(TestExecSet.set_id.in_(set_ids)))).all()
+            row.ts_sid: row
+            for row in (await db.scalars(select(TestSet).where(TestSet.ts_sid.in_(set_ids)))).all()
         }
         result = []
         for relation in relations:
             item = sets.get(relation.set_id)
             if item:
                 result.append({
-                    'setId': item.set_id,
-                    'setName': item.set_name,
-                    'setDesc': item.set_desc,
-                    'setLevel': item.set_level,
-                    'caseCount': item.case_count or 0,
+                    'setId': item.ts_sid,
+                    'setName': item.ts_name,
+                    'setDesc': item.ts_desc,
+                    'setLevel': item.ts_level,
+                    'caseCount': item.ts_case_count or 0,
                     'sort': relation.sort,
                 })
         return result
@@ -222,14 +222,14 @@ class AutoTestTaskService:
         if normalized:
             sets = {
                 row.set_id: row
-                for row in (await db.scalars(select(TestExecSet).where(TestExecSet.set_id.in_(normalized), TestExecSet.is_delete == 0))).all()
+                for row in (await db.scalars(select(TestSet).where(TestSet.ts_sid.in_(normalized), TestSet.is_delete == 0))).all()
             }
             sort_no = 1
             for set_id in normalized:
                 if set_id not in sets:
                     continue
                 db.add(TestTaskExecSet(id=uuid4().hex, task_id=task_id, set_id=set_id, sort=sort_no, create_time=datetime.now()))
-                case_count += sets[set_id].case_count or 0
+                case_count += sets[set_id].ts_case_count or 0
                 sort_no += 1
         return case_count
 
@@ -440,26 +440,26 @@ class AutoTestTaskService:
         set_name: str | None = None,
         project_id: str | None = None,
     ) -> dict:
-        stmt = select(TestExecSet).where(TestExecSet.is_delete == 0)
+        stmt = select(TestSet).where(TestSet.is_delete == 0)
         if set_name:
-            stmt = stmt.where(TestExecSet.set_name.like(f'%{set_name}%'))
+            stmt = stmt.where(TestSet.ts_name.like(f'%{set_name}%'))
         if project_id:
-            stmt = stmt.where(TestExecSet.project_id == project_id)
+            stmt = stmt.where(TestSet.ts_prj_sid == project_id)
         total = (await db.scalar(select(func.count()).select_from(stmt.subquery()))) or 0
         rows = (await db.scalars(
-            stmt.order_by(TestExecSet.create_time.desc()).offset((page_num - 1) * page_size).limit(page_size)
+            stmt.order_by(TestSet.create_time.desc()).offset((page_num - 1) * page_size).limit(page_size)
         )).all()
         return {
             'rows': [{
-                'setId': row.set_id,
-                'setName': row.set_name,
-                'setDesc': row.set_desc,
-                'setLevel': row.set_level,
-                'caseCount': row.case_count or 0,
+                'setId': row.ts_sid,
+                'setName': row.ts_name,
+                'setDesc': row.ts_desc,
+                'setLevel': row.ts_level,
+                'caseCount': row.ts_case_count or 0,
                 'createBy': row.create_by,
                 'createTime': row.create_time,
                 'updateTime': row.update_time,
-                'projectId': row.project_id,
+                'projectId': row.ts_prj_sid,
             } for row in rows],
             'total': total,
             'pageNum': page_num,
@@ -609,8 +609,8 @@ class AutoTestTaskService:
         names = {}
         if set_ids:
             names = {
-                row.set_id: row.set_name
-                for row in (await db.scalars(select(TestExecSet).where(TestExecSet.set_id.in_(set_ids)))).all()
+                row.ts_sid: row.ts_name
+                for row in (await db.scalars(select(TestSet).where(TestSet.ts_sid.in_(set_ids)))).all()
             }
         result = []
         for set_result in set_results:
@@ -778,8 +778,8 @@ class AutoTestTaskService:
         set_names: dict[str, str] = {}
         if set_ids:
             set_names = {
-                row.set_id: row.set_name
-                for row in (await db.scalars(select(TestExecSet).where(TestExecSet.set_id.in_(set_ids)))).all()
+                row.ts_sid: row.ts_name
+                for row in (await db.scalars(select(TestSet).where(TestSet.ts_sid.in_(set_ids)))).all()
             }
         case_ids = [row.case_id for row in rows if row.case_id]
         step_stats: dict[str, tuple[int, int]] = {}

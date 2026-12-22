@@ -9,6 +9,7 @@ from common.aspect.pre_auth import CurrentUserDependency, PreAuthDependency
 from common.router import APIRouterPro
 from common.vo import DataResponseModel, ResponseBaseModel
 from module_admin.entity.vo.user_vo import CurrentUserModel
+from module_autotest.entity.vo.autotest_case_vo import CaseModel, CaseTagModel, CaseTreeModel, RunModel, TestSetModel
 from module_autotest.entity.vo.autotest_function_vo import AiGenerateModel, FunctionModel, FunctionTagModel
 from module_autotest.entity.vo.autotest_task_vo import (
     ExecutionRerunModel,
@@ -19,6 +20,7 @@ from module_autotest.entity.vo.autotest_task_vo import (
     TaskStatusModel,
 )
 from module_autotest.entity.vo.autotest_variable_vo import VariableModel, VariableTreeModel
+from module_autotest.service.autotest_case_service import AutoTestCaseService
 from module_autotest.service.autotest_function_service import AutoTestFunctionService
 from module_autotest.service.autotest_task_service import AutoTestTaskService
 from module_autotest.service.autotest_variable_service import AutoTestVariableService
@@ -33,7 +35,6 @@ autotest_controller = APIRouterPro(
 
 PLACEHOLDER_MODULES = (
     ('scenario', '场景管理'),
-    ('case', '用例管理'),
     ('config', '配置管理'),
     ('param', '参数配置'),
 )
@@ -737,6 +738,278 @@ async def task_status(
 ) -> Response:
     await AutoTestTaskService.update_status(db, task_id, data.task_status, user)
     return ResponseUtil.success(msg='状态已更新')
+
+
+@autotest_controller.get(
+    '/case/tree',
+    response_model=DataResponseModel[list[dict]],
+    summary='查询用例目录树',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:list')],
+)
+async def case_tree(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    project_id: Annotated[str | None, Query(alias='projectId')] = None,
+    name: Annotated[str | None, Query()] = None,
+) -> Response:
+    return ResponseUtil.success(data=await AutoTestCaseService.case_tree(db, project_id, name))
+
+
+@autotest_controller.post(
+    '/case/tree',
+    response_model=DataResponseModel[dict],
+    summary='新增用例目录',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:add')],
+)
+async def case_tree_add(
+    data: CaseTreeModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='新增成功', data=await AutoTestCaseService.add_tree(db, data, user))
+
+
+@autotest_controller.put(
+    '/case/tree',
+    response_model=DataResponseModel[dict],
+    summary='重命名用例目录',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:edit')],
+)
+async def case_tree_update(
+    data: CaseTreeModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='更新成功', data=await AutoTestCaseService.update_tree(db, data, user))
+
+
+@autotest_controller.delete(
+    '/case/tree/{node_id}',
+    response_model=ResponseBaseModel,
+    summary='删除用例目录',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:remove')],
+)
+async def case_tree_delete(
+    node_id: Annotated[str, Path(alias='node_id')],
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    await AutoTestCaseService.delete_tree(db, node_id, user)
+    return ResponseUtil.success(msg='删除成功')
+
+
+@autotest_controller.get(
+    '/case/list',
+    response_model=DataResponseModel[dict],
+    summary='查询用例列表',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:list')],
+)
+async def case_list(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    tree_node_id: Annotated[str | None, Query(alias='treeNodeId')] = None,
+    name: Annotated[str | None, Query()] = None,
+    tc_type: Annotated[int | None, Query(alias='tcType')] = None,
+    project_id: Annotated[str | None, Query(alias='projectId')] = None,
+    page_num: Annotated[int, Query(alias='pageNum', ge=1)] = 1,
+    page_size: Annotated[int, Query(alias='pageSize', ge=1, le=500)] = 15,
+) -> Response:
+    data = await AutoTestCaseService.case_list(db, page_num, page_size, tree_node_id, name, tc_type, project_id)
+    return ResponseUtil.success(
+        rows=data['rows'],
+        dict_content={'total': data['total'], 'pageNum': data['pageNum'], 'pageSize': data['pageSize']},
+    )
+
+
+@autotest_controller.get(
+    '/case/run-history',
+    response_model=DataResponseModel[dict],
+    summary='查询用例执行历史',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:list')],
+)
+async def case_run_history(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    page_num: Annotated[int, Query(alias='pageNum', ge=1)] = 1,
+    page_size: Annotated[int, Query(alias='pageSize', ge=1, le=500)] = 15,
+) -> Response:
+    data = await AutoTestCaseService.run_history(db, page_num, page_size)
+    return ResponseUtil.success(
+        rows=data['rows'],
+        dict_content={'total': data['total'], 'pageNum': data['pageNum'], 'pageSize': data['pageSize']},
+    )
+
+
+@autotest_controller.post(
+    '/case/tags',
+    response_model=ResponseBaseModel,
+    summary='批量设置用例标签',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:tag')],
+)
+async def case_set_tags(
+    data: CaseTagModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    count = await AutoTestCaseService.set_case_tags(db, data, user)
+    return ResponseUtil.success(msg=f'已更新 {count} 个用例标签')
+
+
+@autotest_controller.post(
+    '/case/run',
+    response_model=DataResponseModel[dict],
+    summary='立即执行用例或执行集',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:execute')],
+)
+async def case_run(
+    data: RunModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='执行任务已创建', data=await AutoTestCaseService.run(db, data, user))
+
+
+@autotest_controller.get(
+    '/case/{tc_sid}',
+    response_model=DataResponseModel[dict],
+    summary='查询用例详情',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:list')],
+)
+async def case_detail(
+    tc_sid: Annotated[str, Path(alias='tc_sid')],
+    db: Annotated[AsyncSession, DBSessionDependency()],
+) -> Response:
+    return ResponseUtil.success(data=await AutoTestCaseService.case_detail(db, tc_sid))
+
+
+@autotest_controller.post(
+    '/case',
+    response_model=DataResponseModel[dict],
+    summary='新增用例',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:add')],
+)
+async def case_add(
+    data: CaseModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='新增成功', data=await AutoTestCaseService.add_case(db, data, user))
+
+
+@autotest_controller.put(
+    '/case',
+    response_model=DataResponseModel[dict],
+    summary='编辑用例',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:edit')],
+)
+async def case_update(
+    data: CaseModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='更新成功', data=await AutoTestCaseService.update_case(db, data, user))
+
+
+@autotest_controller.delete(
+    '/case/{ids}',
+    response_model=ResponseBaseModel,
+    summary='删除用例',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:remove')],
+)
+async def case_delete(
+    ids: Annotated[str, Path()],
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    await AutoTestCaseService.delete_cases(db, ids, user)
+    return ResponseUtil.success(msg='删除成功')
+
+
+@autotest_controller.post(
+    '/case/{tc_sid}/copy',
+    response_model=DataResponseModel[dict],
+    summary='复制用例',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:copy')],
+)
+async def case_copy(
+    tc_sid: Annotated[str, Path(alias='tc_sid')],
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='复制成功', data=await AutoTestCaseService.copy_case(db, tc_sid, user))
+
+
+@autotest_controller.get(
+    '/testset/list',
+    response_model=DataResponseModel[dict],
+    summary='查询执行集列表',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:list')],
+)
+async def testset_list(
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    name: Annotated[str | None, Query()] = None,
+    project_id: Annotated[str | None, Query(alias='projectId')] = None,
+    page_num: Annotated[int, Query(alias='pageNum', ge=1)] = 1,
+    page_size: Annotated[int, Query(alias='pageSize', ge=1, le=500)] = 15,
+) -> Response:
+    data = await AutoTestCaseService.testset_list(db, page_num, page_size, name, project_id)
+    return ResponseUtil.success(
+        rows=data['rows'],
+        dict_content={'total': data['total'], 'pageNum': data['pageNum'], 'pageSize': data['pageSize']},
+    )
+
+
+@autotest_controller.get(
+    '/testset/{set_id}',
+    response_model=DataResponseModel[dict],
+    summary='查询执行集详情',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:list')],
+)
+async def testset_detail(
+    set_id: Annotated[str, Path(alias='set_id')],
+    db: Annotated[AsyncSession, DBSessionDependency()],
+) -> Response:
+    return ResponseUtil.success(data=await AutoTestCaseService.testset_detail(db, set_id))
+
+
+@autotest_controller.post(
+    '/testset',
+    response_model=DataResponseModel[dict],
+    summary='新增执行集',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:add')],
+)
+async def testset_add(
+    data: TestSetModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='新增成功', data=await AutoTestCaseService.save_testset(db, data, user, True))
+
+
+@autotest_controller.put(
+    '/testset',
+    response_model=DataResponseModel[dict],
+    summary='编辑执行集',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:edit')],
+)
+async def testset_update(
+    data: TestSetModel,
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='更新成功', data=await AutoTestCaseService.save_testset(db, data, user, False))
+
+
+@autotest_controller.delete(
+    '/testset/{ids}',
+    response_model=ResponseBaseModel,
+    summary='删除执行集',
+    dependencies=[UserInterfaceAuthDependency('autotest:case:remove')],
+)
+async def testset_delete(
+    ids: Annotated[str, Path()],
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    await AutoTestCaseService.delete_testsets(db, ids, user)
+    return ResponseUtil.success(msg='删除成功')
 
 
 def _register_placeholder_list(module_path: str, module_name: str) -> None:
