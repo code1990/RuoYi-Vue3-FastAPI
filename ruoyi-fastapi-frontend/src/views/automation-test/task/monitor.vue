@@ -72,18 +72,34 @@
         <div v-if="!setDistribution.length" class="panel-empty">暂无数据</div>
       </div>
 
-      <div class="panel panel-coverage">
-        <div class="panel-title">代码覆盖率</div>
-        <div class="sub-tabs">
-          <span
-            v-for="item in coverageTabs"
-            :key="item.value"
-            class="sub-tab"
-            :class="{ active: coverageTab === item.value }"
-            @click="coverageTab = item.value"
-          >{{ item.label }}</span>
+      <div class="panel panel-taskinfo">
+        <div class="panel-title">任务信息</div>
+        <div class="task-info-panel">
+          <div class="info-section-title">基本信息</div>
+          <div class="info-grid">
+            <div class="info-item full"><span class="info-label">任务名称</span><span class="info-value">{{ overview.taskName || '-' }}</span></div>
+            <div class="info-item"><span class="info-label">任务状态</span><span class="info-value"><span class="status-pill inline" :class="`status-${overview.taskStatus}`"><i class="status-dot" />{{ statusMeta(overview.taskStatus).label }}</span></span></div>
+            <div class="info-item"><span class="info-label">执行ID</span><span class="info-value mono">{{ overview.recordId || recordId || '-' }}</span></div>
+            <div class="info-item"><span class="info-label">任务ID</span><span class="info-value mono">{{ overview.taskId || taskId || '-' }}</span></div>
+            <div class="info-item"><span class="info-label">被测环境</span><span class="info-value">{{ envLabel(taskConfig.envId) }}</span></div>
+            <div class="info-item"><span class="info-label">执行机</span><span class="info-value">{{ formatAgents(taskConfig.agentIds) }}</span></div>
+            <div class="info-item"><span class="info-label">执行人</span><span class="info-value">{{ taskConfig.createBy || '-' }}</span></div>
+          </div>
+          <div class="info-section-title">执行参数</div>
+          <div class="info-grid">
+            <div class="info-item"><span class="info-label">单台执行并发数</span><span class="info-value">{{ taskConfig.singleExecNumber ?? '-' }}</span></div>
+            <div class="info-item"><span class="info-label">错误重跑次数</span><span class="info-value">{{ taskConfig.errorRetryCount ?? '-' }}</span></div>
+            <div class="info-item"><span class="info-label">超时时间</span><span class="info-value">{{ taskConfig.timeOut != null ? `${taskConfig.timeOut} 秒` : '-' }}</span></div>
+            <div class="info-item"><span class="info-label">总用例数</span><span class="info-value">{{ overview.totalCase ?? 0 }}</span></div>
+          </div>
+          <div class="info-section-title">时间信息</div>
+          <div class="info-grid">
+            <div class="info-item"><span class="info-label">开始时间</span><span class="info-value">{{ formatTime(detailStartTime()) }}</span></div>
+            <div class="info-item"><span class="info-label">结束时间</span><span class="info-value">{{ detailEndTime() ? formatTime(detailEndTime()) : '-' }}</span></div>
+            <div class="info-item"><span class="info-label">已耗时</span><span class="info-value">{{ overview.elapsedText || '00时00分00秒' }}</span></div>
+            <div class="info-item"><span class="info-label">预计剩余</span><span class="info-value">{{ overview.remainingText || '00时00分00秒' }}</span></div>
+          </div>
         </div>
-        <div class="panel-empty coverage-empty">暂无覆盖率数据</div>
       </div>
 
       <div class="panel panel-alarm">
@@ -160,6 +176,8 @@ import { useRoute } from 'vue-router'
 import * as echarts from 'echarts'
 import { DataAnalysis, Finished, Monitor, Stopwatch, Tickets, Timer, Warning } from '@element-plus/icons-vue'
 import {
+  getExecutionConfig,
+  getExecutionDetail,
   getMonitorAgentResources,
   getMonitorAlarms,
   getMonitorCaseResults,
@@ -209,16 +227,11 @@ const caseTabs = [
   { label: '错误', value: 3 }
 ]
 const logs = ref([])
-const coverageTabs = [
-  { label: '全量', value: 'all' },
-  { label: '增量', value: 'increment' },
-  { label: '系统模块', value: 'system' },
-  { label: '应用系统', value: 'app' }
-]
-const coverageTab = ref('system')
 const currentTime = ref('')
 const caseDetailVisible = ref(false)
 const caseDetail = ref({})
+const taskConfig = reactive({ envId: '', agentIds: '', singleExecNumber: null, errorRetryCount: null, timeOut: null, createBy: '', createTime: null })
+const monitorDetail = ref({})
 
 const efficiencyRef = ref()
 const distributionRef = ref()
@@ -251,6 +264,24 @@ function statusMeta(status) {
 
 function resultIcon(status) {
   return status === 1 ? '✓' : status === 2 ? '✕' : status === 3 ? '!' : '…'
+}
+
+function envLabel(envId) {
+  const map = { test: '测试环境', pre: '预发环境', prod: '生产环境' }
+  return map[envId] || envId || '-'
+}
+
+function formatAgents(agentIds) {
+  const list = String(agentIds || '').split(',').map(item => item.trim()).filter(Boolean)
+  return list.length ? list.map(item => `${item}执行机`).join('、') : '-'
+}
+
+function detailStartTime() {
+  return monitorDetail.value.startTime || ''
+}
+
+function detailEndTime() {
+  return monitorDetail.value.endTime || ''
 }
 
 function formatTime(value) {
@@ -417,19 +448,25 @@ async function refreshAll() {
     alarms.value = []
     caseRows.value = []
     logs.value = []
+    monitorDetail.value = {}
+    Object.assign(taskConfig, { envId: '', agentIds: '', singleExecNumber: null, errorRetryCount: null, timeOut: null, createBy: '', createTime: null })
     await nextTick()
     renderCharts()
     return
   }
-  const [eff, dist, agentRes, setDist, alarmRes, _, logRes] = await Promise.all([
+  const [eff, dist, agentRes, setDist, alarmRes, _, logRes, configRes, execDetailRes] = await Promise.all([
     getMonitorEfficiency(rid),
     getMonitorResultDistribution(rid),
     getMonitorAgentResources({ recordId: rid, ...(taskId.value ? { taskId: taskId.value } : {}) }),
     getMonitorSetDistribution(rid),
     getMonitorAlarms(rid),
     loadCaseResults(),
-    getMonitorLogs(rid)
+    getMonitorLogs(rid),
+    getExecutionConfig(rid),
+    getExecutionDetail(rid)
   ])
+  Object.assign(taskConfig, configRes.data || {})
+  monitorDetail.value = execDetailRes.data || {}
   efficiency.value = eff.data || []
   Object.assign(distribution, dist.data || {})
   agents.value = agentRes.data?.agents || []
@@ -477,7 +514,10 @@ onBeforeUnmount(() => {
 <style scoped>
 .monitor-page {
   width: 100%;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
   padding: 14px 16px 18px;
   color: #dbe5f5;
@@ -486,7 +526,7 @@ onBeforeUnmount(() => {
     radial-gradient(circle at 82% 20%, rgba(88, 28, 135, 0.24), transparent 40%),
     linear-gradient(135deg, #091225 0%, #0b1428 45%, #11162e 100%);
 }
-.monitor-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.monitor-header { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .monitor-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .monitor-title-icon { width: 22px; height: 22px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #60a5fa; background: rgba(59, 130, 246, 0.16); font-size: 14px; }
 .monitor-title { font-size: 17px; font-weight: 700; color: #f8fafc; white-space: nowrap; }
@@ -502,7 +542,7 @@ onBeforeUnmount(() => {
 .status-pill.status-4 { color: #c4b5fd; }
 .monitor-clock { color: #cbd5e1; font-variant-numeric: tabular-nums; font-size: 13px; }
 
-.metric-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.metric-grid { flex-shrink: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
 .metric-card { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 12px; border: 1px solid rgba(71, 85, 105, 0.42); border-radius: 6px; background: linear-gradient(145deg, rgba(30, 41, 59, 0.88), rgba(15, 23, 42, 0.92)); box-shadow: inset 0 1px 0 rgba(148, 163, 184, 0.08), 0 6px 18px rgba(2, 6, 23, 0.22); }
 .metric-icon { width: 34px; height: 34px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
 .accent-blue .metric-icon { color: #60a5fa; background: rgba(59, 130, 246, 0.18); }
@@ -515,9 +555,11 @@ onBeforeUnmount(() => {
 
 .no-record-tip { margin: 8px 0 12px; padding: 8px 12px; border: 1px dashed #334155; border-radius: 6px; color: #94a3b8; }
 .monitor-grid {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: 1.18fr 0.95fr 1.08fr;
-  grid-template-rows: minmax(285px, 30vh) minmax(215px, 22vh) minmax(205px, 21vh);
+  grid-template-rows: minmax(0, 1.25fr) minmax(0, 0.95fr) minmax(0, 0.9fr);
   gap: 12px;
 }
 .panel { position: relative; min-width: 0; padding: 12px 14px; border: 1px solid rgba(71, 85, 105, 0.4); border-radius: 6px; background: linear-gradient(150deg, rgba(20, 32, 56, 0.9), rgba(12, 20, 38, 0.94)); box-shadow: inset 0 1px 0 rgba(148, 163, 184, 0.06); overflow: hidden; }
@@ -525,15 +567,14 @@ onBeforeUnmount(() => {
 .panel-result { grid-column: 2; grid-row: 1; }
 .panel-agents { grid-column: 3; grid-row: 1; }
 .panel-set { grid-column: 1; grid-row: 2; }
-.panel-coverage { grid-column: 2; grid-row: 2 / span 2; }
+.panel-taskinfo { grid-column: 2; grid-row: 2 / span 2; }
 .panel-alarm { grid-column: 3; grid-row: 2; }
 .panel-case { grid-column: 1; grid-row: 3; }
 .panel-log { grid-column: 3; grid-row: 3; }
 .panel-title { margin-bottom: 8px; font-size: 13px; font-weight: 600; color: #e2e8f0; }
-.chart-box { width: 100%; height: calc(100% - 26px); min-height: 140px; }
-.chart-large { height: calc(100% - 26px); min-height: 220px; }
+.chart-box { width: 100%; height: calc(100% - 26px); min-height: 0; }
+.chart-large { height: calc(100% - 26px); min-height: 0; }
 .panel-empty { position: absolute; inset: 54px 0 0; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 13px; pointer-events: none; }
-.coverage-empty { inset: 92px 0 0; }
 
 .donut-wrap { position: relative; width: 100%; height: calc(100% - 26px); }
 .donut-center { position: absolute; left: 32%; top: 56%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
@@ -541,7 +582,7 @@ onBeforeUnmount(() => {
 .donut-center span { font-size: 11px; color: #94a3b8; }
 .donut-total { position: absolute; left: 32%; bottom: 4%; transform: translateX(-50%); font-size: 11px; color: #94a3b8; white-space: nowrap; pointer-events: none; }
 
-.agent-list { display: grid; gap: 10px; max-height: calc(100% - 26px); overflow: auto; }
+.agent-list { display: grid; gap: 10px; max-height: calc(100% - 26px); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 .agent-item { padding: 10px 12px; border: 1px solid rgba(71, 85, 105, 0.45); border-radius: 5px; background: rgba(15, 23, 42, 0.56); }
 .agent-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 600; color: #e2e8f0; font-size: 13px; }
 .agent-name { display: inline-flex; align-items: center; gap: 6px; }
@@ -549,13 +590,25 @@ onBeforeUnmount(() => {
 .agent-ratio { color: #cbd5e1; font-size: 12px; font-weight: 500; }
 .agent-row { display: flex; justify-content: space-between; margin: 7px 0 4px; color: #94a3b8; font-size: 11px; }
 
+.task-info-panel { height: calc(100% - 26px); overflow-y: auto; overflow-x: hidden; padding-right: 4px; scrollbar-width: none; }
+.task-info-panel::-webkit-scrollbar { display: none; }
+.info-section-title { margin: 0 0 8px; padding-left: 8px; border-left: 2px solid #3b82f6; color: #bfdbfe; font-size: 12px; font-weight: 600; }
+.info-section-title:not(:first-child) { margin-top: 14px; }
+.info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.info-item { display: flex; align-items: flex-start; gap: 8px; padding: 7px 9px; border: 1px solid rgba(71, 85, 105, 0.32); border-radius: 4px; background: rgba(15, 23, 42, 0.42); min-width: 0; }
+.info-item.full { grid-column: 1 / -1; }
+.info-label { flex: 0 0 88px; color: #94a3b8; font-size: 11px; line-height: 1.5; }
+.info-value { flex: 1; min-width: 0; color: #e2e8f0; font-size: 12px; line-height: 1.5; word-break: break-all; }
+.info-value.mono { font-family: Consolas, Monaco, monospace; font-size: 11px; }
+.status-pill.inline { padding: 1px 8px; font-size: 11px; vertical-align: middle; }
 .sub-tabs { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; flex-wrap: wrap; }
 .sub-tab { padding: 3px 10px; border-radius: 3px; font-size: 11px; color: #94a3b8; cursor: pointer; user-select: none; }
 .sub-tab:hover { color: #cbd5e1; }
 .sub-tab.active { color: #fff; background: #2563eb; }
 .panel-case .sub-tabs, .panel-log .sub-tabs { padding-bottom: 7px; border-bottom: 1px solid rgba(71, 85, 105, 0.35); }
 
-.alarm-list, .log-list, .case-list { max-height: calc(100% - 66px); overflow: auto; display: grid; gap: 6px; }
+.alarm-list, .log-list, .case-list { max-height: calc(100% - 66px); overflow-y: auto; overflow-x: hidden; display: grid; gap: 6px; scrollbar-width: none; }
+.alarm-list::-webkit-scrollbar, .log-list::-webkit-scrollbar, .case-list::-webkit-scrollbar, .agent-list::-webkit-scrollbar { display: none; }
 .alarm-item { padding: 8px; border: 1px solid rgba(185, 28, 28, 0.55); border-radius: 5px; background: rgba(127, 29, 29, 0.18); }
 .alarm-info { color: #fecaca; font-size: 12px; }
 .alarm-time { margin-top: 4px; color: #94a3b8; font-size: 11px; }
