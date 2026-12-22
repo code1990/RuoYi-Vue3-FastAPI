@@ -240,17 +240,11 @@ export const dynamicRoutes = [
   },
   {
     path: '/autotest/task/monitor',
-    component: Layout,
+    component: () => import('@/views/automation-test/task/monitor.vue'),
+    name: 'AutoTestTaskMonitor',
     hidden: true,
     permissions: ['autotest:task:list'],
-    children: [
-      {
-        path: '',
-        component: () => import('@/views/automation-test/task/monitor.vue'),
-        name: 'AutoTestTaskMonitor',
-        meta: { title: '任务执行监控', activeMenu: '/project-implementation/automation-test/task' }
-      }
-    ]
+    meta: { title: '任务执行监控' }
   },
   {
     path: '/project-research/requirement-detail',

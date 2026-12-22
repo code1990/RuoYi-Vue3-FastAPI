@@ -712,6 +712,20 @@ async def task_delete(
 
 
 @autotest_controller.post(
+    '/task/{task_id}/copy',
+    response_model=DataResponseModel[dict],
+    summary='复制任务',
+    dependencies=[UserInterfaceAuthDependency('autotest:task:add')],
+)
+async def task_copy(
+    task_id: Annotated[str, Path(alias='task_id')],
+    db: Annotated[AsyncSession, DBSessionDependency()],
+    user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    return ResponseUtil.success(msg='复制成功', data=await AutoTestTaskService.copy_task(db, task_id, user))
+
+
+@autotest_controller.post(
     '/task/{task_id}/execute',
     response_model=DataResponseModel[dict],
     summary='执行任务',

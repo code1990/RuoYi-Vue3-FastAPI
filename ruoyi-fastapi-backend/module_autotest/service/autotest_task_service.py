@@ -407,6 +407,68 @@ class AutoTestTaskService:
         return {'recordId': record_id}
 
     @classmethod
+    async def copy_task(cls, db: AsyncSession, task_id: str, user: CurrentUserModel | None) -> dict:
+        source = await db.get(TestTask, task_id)
+        if not source or source.is_delete == 1:
+            raise ServiceException(message='任务不存在')
+        user_name = cls._user_name(user)
+        now = datetime.now()
+        base_name = f'{source.task_name}_copy'
+        new_name = base_name[:500]
+        suffix = 1
+        while (await db.scalar(
+            select(func.count()).select_from(TestTask).where(
+                TestTask.is_delete == 0,
+                TestTask.project_id == source.project_id,
+                TestTask.task_name == new_name,
+            )
+        ) or 0) > 0:
+            suffix += 1
+            new_name = f'{base_name}_{suffix}'[:500]
+        new_task_id = uuid4().hex
+        record = TestTask(
+            task_id=new_task_id,
+            task_name=new_name,
+            task_status=1,
+            task_type=source.task_type,
+            task_desc=source.task_desc,
+            task_cron=source.task_cron,
+            env_id=source.env_id,
+            agent_ids=source.agent_ids,
+            error_retry_count=source.error_retry_count,
+            single_exec_number=source.single_exec_number,
+            create_by=user_name,
+            create_time=now,
+            update_by=user_name,
+            update_time=now,
+            project_id=source.project_id,
+            is_delete=0,
+            case_count=source.case_count,
+            task_source=source.task_source,
+            xxl_job_id=None,
+            schedule_status=0,
+            fail_reason=None,
+        )
+        db.add(record)
+        relations = (await db.scalars(
+            select(TestTaskExecSet).where(TestTaskExecSet.task_id == task_id).order_by(TestTaskExecSet.sort)
+        )).all()
+        for relation in relations:
+            db.add(TestTaskExecSet(
+                id=uuid4().hex,
+                task_id=new_task_id,
+                set_id=relation.set_id,
+                sort=relation.sort,
+                create_time=now,
+            ))
+        try:
+            await db.commit()
+        except Exception:
+            await db.rollback()
+            raise
+        return {'taskId': new_task_id, 'taskName': new_name}
+
+    @classmethod
     async def records(cls, db: AsyncSession, task_id: str) -> list[dict]:
         rows = (await db.scalars(
             select(TaskRunRecord)

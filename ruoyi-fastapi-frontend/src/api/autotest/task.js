@@ -6,6 +6,7 @@ export const addTask = data => request({ url: '/autotest/task', method: 'post', 
 export const updateTask = data => request({ url: '/autotest/task', method: 'put', data })
 export const delTasks = ids => request({ url: '/autotest/task/' + ids, method: 'delete' })
 export const resetTasks = ids => request({ url: '/autotest/task/reset', method: 'post', data: { ids } })
+export const copyTask = taskId => request({ url: `/autotest/task/${taskId}/copy`, method: 'post' })
 export const executeTask = (taskId, data) => request({ url: `/autotest/task/${taskId}/execute`, method: 'post', data })
 export const updateTaskStatus = (taskId, taskStatus) =>
   request({ url: `/autotest/task/${taskId}/status`, method: 'post', data: { taskStatus } })

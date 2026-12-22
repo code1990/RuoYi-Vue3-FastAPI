@@ -62,9 +62,8 @@
         <el-table-column label="被测环境" width="110" align="center">
           <template #default="{ row }">{{ envLabel(row.envId) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="300" fixed="right" align="center">
+        <el-table-column label="操作" width="250" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openRecords(row)">管理</el-button>
             <el-button link type="primary" v-hasPermi="['autotest:task:edit']" @click="openEdit(row)">编辑</el-button>
             <el-button link type="primary" v-hasPermi="['autotest:task:execute']" @click="openExecute(row)">执行</el-button>
             <el-button link type="primary" v-hasPermi="['autotest:task:list']" @click="openMonitor(row)">监控</el-button>
@@ -72,10 +71,9 @@
               <el-button link type="primary">更多<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item command="pause" :disabled="row.taskStatus !== 2">暂停</el-dropdown-item>
-                  <el-dropdown-item command="resume" :disabled="row.taskStatus !== 4">恢复</el-dropdown-item>
-                  <el-dropdown-item command="stop" :disabled="![2, 4].includes(row.taskStatus)">停止</el-dropdown-item>
-                  <el-dropdown-item command="delete" divided v-hasPermi="['autotest:task:remove']">删除</el-dropdown-item>
+                  <el-dropdown-item command="detail">执行详情</el-dropdown-item>
+                  <el-dropdown-item command="history">历史统计</el-dropdown-item>
+                  <el-dropdown-item command="copy" v-hasPermi="['autotest:task:add']">复制</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
@@ -305,6 +303,7 @@ import { useRouter } from 'vue-router'
 import { ArrowDown } from '@element-plus/icons-vue'
 import {
   addTask,
+  copyTask,
   delTasks,
   executeTask,
   getTask,
@@ -667,20 +666,24 @@ function handleBatchDelete() {
 }
 
 function handleMore(command, row) {
-  if (command === 'delete') {
-    proxy.$modal.confirm(`确认删除任务“${row.taskName}”吗？`).then(() => delTasks(row.taskId)).then(() => {
-      proxy.$modal.msgSuccess('删除成功')
-      load()
-    })
+  if (command === 'detail') {
+    if (!row.latestRecordId) {
+      proxy.$modal.msgWarning('该任务暂无执行记录，请先执行任务')
+      return
+    }
+    router.push({ path: '/autotest/task/execution-detail', query: { recordId: row.latestRecordId } })
     return
   }
-  const map = { pause: [4, '暂停'], resume: [2, '恢复'], stop: [3, '停止'] }
-  const [status, label] = map[command] || []
-  if (!status) return
-  proxy.$modal.confirm(`确认${label}任务“${row.taskName}”吗？`).then(() => updateTaskStatus(row.taskId, status)).then(() => {
-    proxy.$modal.msgSuccess(`${label}成功`)
-    load()
-  })
+  if (command === 'history') {
+    router.push('/autotest/task/history')
+    return
+  }
+  if (command === 'copy') {
+    copyTask(row.taskId).then(res => {
+      proxy.$modal.msgSuccess(`复制成功：${res.data?.taskName || row.taskName}`)
+      load()
+    })
+  }
 }
 
 function openRecords(row) {

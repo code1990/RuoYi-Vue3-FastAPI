@@ -398,7 +398,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.monitor-page { min-height: calc(100vh - 96px); padding: 18px; background: #0b1220; color: #e2e8f0; border-radius: 6px; }
+.monitor-page { width: 100%; min-height: 100vh; box-sizing: border-box; padding: 18px; background: #0b1220; color: #e2e8f0; }
 .monitor-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .monitor-title { font-size: 22px; font-weight: 700; }
 .monitor-subtitle { margin-top: 4px; color: #94a3b8; font-size: 13px; }
