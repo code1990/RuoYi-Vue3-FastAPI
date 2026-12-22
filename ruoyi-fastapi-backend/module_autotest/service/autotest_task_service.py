@@ -221,7 +221,7 @@ class AutoTestTaskService:
         case_count = 0
         if normalized:
             sets = {
-                row.set_id: row
+                row.ts_sid: row
                 for row in (await db.scalars(select(TestSet).where(TestSet.ts_sid.in_(normalized), TestSet.is_delete == 0))).all()
             }
             sort_no = 1

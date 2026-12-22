@@ -247,7 +247,7 @@ function activeRoutes(key) {
   const currentTopMenu = topMenus.value.find((menu) => menu.path === key)
   const parentTitle = currentTopMenu?.meta?.title || ''
   flatMenus.value.forEach((item) => {
-    if (item.topPath === key && item.path !== key) {
+    if (item.topPath === key && item.path !== key && !item.children?.length) {
       routes.push(item)
     }
   })

@@ -205,11 +205,14 @@ const rules = {
   managerIds: [{ type: 'array', required: true, message: '请选择项目经理', trigger: 'change' }]
 }
 
+function dictOptions(options) {
+  return Array.isArray(options) ? options : options?.value || []
+}
 function dictLabel(options, value) {
-  return options.value.find(item => item.value === value)?.label || value || '-'
+  return dictOptions(options).find(item => item.value === value)?.label || value || '-'
 }
 function tagType(options, value) {
-  return options.value.find(item => item.value === value)?.elTagType || 'info'
+  return dictOptions(options).find(item => item.value === value)?.elTagType || 'info'
 }
 function indexMethod(index) {
   return (query.pageNum - 1) * query.pageSize + index + 1

@@ -97,7 +97,7 @@ def upgrade() -> None:
             (menu_name, parent_id, order_num, path, component, query, route_name,
              is_frame, is_cache, menu_type, visible, status, perms, icon,
              create_by, create_time, update_by, update_time, remark)
-        SELECT '项目管理', system_menu.menu_id, 10, 'project', 'system/project/index', '', '',
+        SELECT '项目管理', system_menu.menu_id, 10, 'project', 'system/project/index', '', 'SystemProject',
                1, 0, 'C', '0', '0', 'autotest:project:list', 'tree', 'admin', CURRENT_TIMESTAMP,
                'admin', CURRENT_TIMESTAMP, '项目管理菜单'
         FROM sys_menu system_menu

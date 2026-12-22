@@ -352,7 +352,8 @@ const languageOptions = [
   { label: 'java', value: 2 },
   { label: 'javascript', value: 3 },
   { label: 'shell', value: 4 },
-  { label: 'sql', value: 5 }
+  { label: 'sql', value: 5 },
+  { label: '麦语言', value: 6 }
 ]
 const paramTypeOptions = ['String', 'Int', 'Long', 'Decimal', 'Boolean', 'Date', 'DateTime', 'List', 'JSON', 'Object']
 const controlTypeOptions = [
