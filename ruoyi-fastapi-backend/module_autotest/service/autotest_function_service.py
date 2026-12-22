@@ -400,12 +400,13 @@ class AutoTestFunctionService:
             await cls._replace_params(db, record.id, data.params)
         if data.tags is not None:
             await cls._replace_tags(db, [record.id], data.tags, user_name)
+        function_id = record.id
         try:
             await db.commit()
         except Exception:
             await db.rollback()
             raise
-        return {'id': record.id}
+        return {'id': function_id}
 
     @classmethod
     async def delete_functions(cls, db: AsyncSession, ids: str, user: CurrentUserModel | None) -> int:
