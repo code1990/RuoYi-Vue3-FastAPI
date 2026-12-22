@@ -24,6 +24,7 @@ class CaseStepParaModel(BaseModel):
     tcs_function_para_id: str | None = Field(default=None, max_length=100)
     tcs_io_type: str | None = Field(default='In', max_length=20)
     tcs_operator: str | None = Field(default=None, max_length=50)
+    tcs_precision: str | None = Field(default=None, max_length=50)
     tcs_control_type: str | None = Field(default=None, max_length=50)
     tcs_sync: int | None = 0
 
@@ -35,6 +36,7 @@ class CaseStepModel(BaseModel):
     tcs_case_sid: str | None = None
     tcs_ext_id: str | None = Field(default=None, max_length=100)
     tcs_name: str | None = Field(default=None, max_length=500)
+    tcs_remark: str | None = Field(default=None, max_length=500)
     tcs_type: int | None = 1
     tcs_sort: int | None = 1
     tcs_sort_str: str | None = Field(default=None, max_length=20)
