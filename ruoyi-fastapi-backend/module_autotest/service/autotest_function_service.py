@@ -8,7 +8,7 @@ from exceptions.exception import ServiceException
 from module_admin.entity.vo.user_vo import CurrentUserModel
 from module_autotest.entity.do.autotest_function_do import (
     CustomFunction,
-    CustomFunctionParam,
+    CustomFunctionInputPara,
     CustomFunctionTag,
     CustomFunctionTree,
 )
@@ -49,6 +49,14 @@ PARAM_COLUMNS = (
 PARAM_ALIASES = {
     'cus_para_default_value': 'cus_para_default_value',
     'old_cus_para_id': 'OLD_CUS_PARA_ID',
+}
+
+FUNC_TYPE_CUS_TYPE = {
+    'normal': 1,
+    'common': 1,
+    'business': 2,
+    'step': 3,
+    'tool': 4,
 }
 
 
@@ -126,7 +134,7 @@ class AutoTestFunctionService:
         }
 
     @staticmethod
-    def _to_param_dict(row: CustomFunctionParam) -> dict:
+    def _to_param_dict(row: CustomFunctionInputPara) -> dict:
         return {
             'cusInParaSid': row.cus_in_para_sid,
             'cusFunSid': row.cus_fun_sid,
@@ -245,9 +253,9 @@ class AutoTestFunctionService:
         nodes = await cls._tree_map(db)
         tags = await cls._tags_map(db, [row.id])
         params = (await db.scalars(
-            select(CustomFunctionParam)
-            .where(CustomFunctionParam.cus_fun_sid == function_id)
-            .order_by(CustomFunctionParam.cus_para_io_type, CustomFunctionParam.cus_para_sort, CustomFunctionParam.cus_in_para_sid)
+            select(CustomFunctionInputPara)
+            .where(CustomFunctionInputPara.cus_fun_sid == function_id)
+            .order_by(CustomFunctionInputPara.cus_para_io_type, CustomFunctionInputPara.cus_para_sort, CustomFunctionInputPara.cus_in_para_sid)
         )).all()
         result = cls._to_function_dict(row, nodes, tags.get(row.id, []))
         result['params'] = [cls._to_param_dict(param) for param in params]
@@ -255,11 +263,11 @@ class AutoTestFunctionService:
 
     @staticmethod
     async def _replace_params(db: AsyncSession, function_id: str, params: list) -> None:
-        await db.execute(delete(CustomFunctionParam).where(CustomFunctionParam.cus_fun_sid == function_id))
+        await db.execute(delete(CustomFunctionInputPara).where(CustomFunctionInputPara.cus_fun_sid == function_id))
         for index, param in enumerate(params or []):
             data = param.model_dump() if hasattr(param, 'model_dump') else dict(param)
             db.add(
-                CustomFunctionParam(
+                CustomFunctionInputPara(
                     cus_in_para_sid=data.get('cus_in_para_sid') or uuid4().hex,
                     cus_fun_sid=function_id,
                     cus_para_name=data.get('cus_para_name'),
@@ -297,8 +305,16 @@ class AutoTestFunctionService:
         cus_name = (data.cus_name or '').strip()
         if not cus_name:
             raise ServiceException(message='函数名称不能为空')
+        if not (data.cus_name_zh or '').strip():
+            raise ServiceException(message='函数中文名称不能为空')
         if not data.cus_node:
             raise ServiceException(message='请选择函数目录')
+        if not (data.system_name or '').strip():
+            raise ServiceException(message='系统名称不能为空')
+        if not data.func_type:
+            raise ServiceException(message='请选择功能类型')
+        if data.cus_language_type is None:
+            raise ServiceException(message='请选择语言')
         node = await db.get(CustomFunctionTree, data.cus_node)
         if not node:
             raise ServiceException(message='函数目录不存在')
@@ -313,12 +329,24 @@ class AutoTestFunctionService:
             raise ServiceException(message='同一目录下存在同名函数')
         return node
 
+    @staticmethod
+    def _normalize_payload(raw: dict) -> dict:
+        if raw.get('func_type') == 'common':
+            raw['func_type'] = 'normal'
+        if raw.get('func_type') in FUNC_TYPE_CUS_TYPE:
+            raw['cus_type'] = FUNC_TYPE_CUS_TYPE[raw['func_type']]
+        if raw.get('is_step_function') is not None:
+            step = 1 if int(raw['is_step_function']) else 0
+            raw['is_step_function'] = step
+            raw['cus_is_step'] = str(step)
+        return raw
+
     @classmethod
     async def add(cls, db: AsyncSession, data: FunctionModel, user: CurrentUserModel | None) -> dict:
         node = await cls._validate_function(db, data)
         user_name = cls._user_name(user)
         now = datetime.now()
-        raw = data.model_dump(exclude_unset=True)
+        raw = cls._normalize_payload(data.model_dump(exclude_unset=True))
         function_id = raw.get('id') or uuid4().hex
         record = CustomFunction(
             id=function_id,
@@ -358,7 +386,7 @@ class AutoTestFunctionService:
             raise ServiceException(message='函数不存在')
         node = await cls._validate_function(db, data, data.id)
         user_name = cls._user_name(user)
-        raw = data.model_dump(exclude_unset=True)
+        raw = cls._normalize_payload(data.model_dump(exclude_unset=True))
         for column in FUNCTION_COLUMNS:
             if column in raw:
                 value = raw.get(column)
@@ -438,10 +466,10 @@ class AutoTestFunctionService:
         )
         db.add(record)
         params = (await db.scalars(
-            select(CustomFunctionParam).where(CustomFunctionParam.cus_fun_sid == function_id)
+            select(CustomFunctionInputPara).where(CustomFunctionInputPara.cus_fun_sid == function_id)
         )).all()
         for param in params:
-            db.add(CustomFunctionParam(
+            db.add(CustomFunctionInputPara(
                 cus_in_para_sid=uuid4().hex,
                 cus_fun_sid=new_id,
                 cus_para_name=param.cus_para_name,
@@ -477,6 +505,28 @@ class AutoTestFunctionService:
         await cls._replace_tags(db, list(existing), tags, cls._user_name(user))
         await db.commit()
         return len(existing)
+
+    @staticmethod
+    def debug_placeholder(data: FunctionModel) -> dict:
+        inputs = []
+        for param in data.params or []:
+            io_type = (param.cus_para_io_type or 'in').lower()
+            if io_type == 'in':
+                inputs.append(
+                    {
+                        'name': param.cus_para_name,
+                        'type': param.cus_para_type,
+                        'value': param.cus_para_default_value,
+                    }
+                )
+        return {
+            'placeholder': True,
+            'message': '调试接口已占位，未实际执行函数代码',
+            'functionId': data.id,
+            'functionName': data.cus_name,
+            'inputParams': inputs,
+            'output': None,
+        }
 
     @staticmethod
     def ai_generate_placeholder(data: AiGenerateModel) -> dict:

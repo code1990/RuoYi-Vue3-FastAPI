@@ -66,6 +66,25 @@ class CustomFunctionParam(Base):
     old_cus_para_id = Column('OLD_CUS_PARA_ID', String(100))
 
 
+class CustomFunctionInputPara(Base):
+    __tablename__ = 'customfunction_input_para'
+
+    cus_in_para_sid = Column(String(100), primary_key=True)
+    cus_fun_sid = Column(String(100), nullable=False, index=True)
+    cus_para_name = Column(String(500))
+    cus_para_type = Column(String(100))
+    cus_para_sort = Column(Integer)
+    cus_para_io_type = Column(String(100))
+    cus_para_desc = Column(String(50))
+    cus_para_name_zh = Column(String(500))
+    cus_para_length = Column(String(50))
+    cus_para_enum = Column(String(500))
+    cus_para_default_value = Column('cus_para_default_value', String(4500))
+    cus_para_required = Column(Integer)
+    cus_control_type = Column(String(50))
+    old_cus_para_id = Column('OLD_CUS_PARA_ID', String(100))
+
+
 class CustomFunctionTag(Base):
     __tablename__ = 'custom_function_tag'
     __table_args__ = (UniqueConstraint('function_id', 'tag_name', name='uk_custom_function_tag'),)

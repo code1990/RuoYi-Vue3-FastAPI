@@ -116,6 +116,16 @@ async def function_generate_smoke() -> Response:
 
 
 @autotest_controller.post(
+    '/function/debug',
+    response_model=DataResponseModel[dict],
+    summary='调试函数（占位）',
+    dependencies=[UserInterfaceAuthDependency('autotest:function:edit')],
+)
+async def function_debug(data: FunctionModel) -> Response:
+    return ResponseUtil.success(data=AutoTestFunctionService.debug_placeholder(data))
+
+
+@autotest_controller.post(
     '/function',
     response_model=DataResponseModel[dict],
     summary='新增函数',

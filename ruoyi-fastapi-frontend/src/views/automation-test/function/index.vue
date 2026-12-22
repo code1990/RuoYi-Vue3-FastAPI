@@ -1,6 +1,12 @@
 <template>
   <div class="app-container function-page">
-    <div class="function-layout">
+    <el-tabs v-model="activeTab" class="page-tabs" @tab-change="handleTabChange">
+      <el-tab-pane label="接口函数" name="interface" />
+      <el-tab-pane label="UI函数" name="ui" />
+      <el-tab-pane label="编辑函数" name="edit" />
+    </el-tabs>
+
+    <div v-if="activeTab === 'interface'" class="function-layout">
       <aside class="tree-panel">
         <div class="panel-title">函数分类</div>
         <el-input v-model="treeKeyword" size="small" clearable placeholder="搜索目录" class="tree-search" />
@@ -96,126 +102,102 @@
       </section>
     </div>
 
-    <el-drawer v-model="formVisible" :title="form.id ? '编辑函数' : '新增函数'" size="960px" destroy-on-close>
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="100px" class="function-form">
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="函数名称" prop="cusName">
-              <el-input v-model="form.cusName" maxlength="200" placeholder="请输入函数名称" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="函数中文名" prop="cusNameZh">
-              <el-input v-model="form.cusNameZh" maxlength="500" placeholder="请输入函数中文名" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="所属目录" prop="cusNode">
-              <el-tree-select
-                v-model="form.cusNode"
-                :data="treeData"
-                :props="{ label: 'name', children: 'children' }"
-                node-key="id"
-                check-strictly
-                default-expand-all
-                :render-after-expand="false"
-                placeholder="请选择函数目录"
-                style="width: 100%"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="函数类型" prop="cusType">
-              <el-select v-model="form.cusType" style="width: 100%">
-                <el-option v-for="item in cusTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="功能类型">
-              <el-select v-model="form.funcType" clearable style="width: 100%">
-                <el-option v-for="item in funcTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="编码类型">
-              <el-select v-model="form.cusLanguageType" style="width: 100%">
-                <el-option v-for="item in languageOptions" :key="item.value" :label="item.label" :value="item.value" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="函数阶段">
-              <el-select v-model="form.cusStage" style="width: 100%">
-                <el-option v-for="item in stageOptions" :key="item.value" :label="item.label" :value="item.value" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="是否步骤">
-              <el-select v-model="form.cusIsStep" style="width: 100%">
-                <el-option label="是" value="1" />
-                <el-option label="否" value="0" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="业务系统">
-              <el-input v-model="form.systemName" maxlength="200" placeholder="请输入业务系统" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item label="函数描述">
-              <el-input v-model="form.cusDesc" type="textarea" :rows="3" placeholder="请输入函数描述" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item label="函数体">
-              <el-input v-model="form.cusCodeBlock" type="textarea" :rows="12" class="code-input" spellcheck="false" placeholder="请输入函数代码" />
-            </el-form-item>
-          </el-col>
-        </el-row>
+    <el-card v-else-if="activeTab === 'ui'" shadow="never" class="ui-placeholder">
+      <el-empty description="UI函数模块建设中" />
+    </el-card>
 
-        <div class="param-section">
-          <div class="param-header">
-            <span class="param-title">参数配置</span>
-            <div>
-              <el-button size="small" @click="addParam('in')">新增入参</el-button>
-              <el-button size="small" @click="addParam('out')">新增出参</el-button>
-            </div>
+    <div v-else class="edit-view">
+      <el-card shadow="never" class="edit-card">
+        <div class="section-title">基本信息</div>
+        <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
+          <el-row :gutter="16">
+            <el-col :span="8">
+              <el-form-item label="函数名称" prop="cusName">
+                <el-input v-model="form.cusName" maxlength="200" placeholder="请输入函数名称" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="函数中文名称" prop="cusNameZh">
+                <el-input v-model="form.cusNameZh" maxlength="500" placeholder="请输入函数中文名称" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="系统名称" prop="systemName">
+                <el-select v-model="form.systemName" filterable allow-create default-first-option placeholder="请选择系统名称" style="width: 100%">
+                  <el-option v-for="item in systemNameOptions" :key="item.value" :label="item.label" :value="item.value" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="函数层级" prop="cusNode">
+                <el-input :model-value="selectedNodePath" readonly placeholder="点击选择函数层级" class="clickable-input" @click="openNodeDialog" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="是否步骤函数" prop="isStepFunction">
+                <el-radio-group v-model="form.isStepFunction">
+                  <el-radio :value="1">是</el-radio>
+                  <el-radio :value="0">否</el-radio>
+                </el-radio-group>
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="功能类型" prop="funcType">
+                <el-select v-model="form.funcType" style="width: 100%" @change="handleFuncTypeChange">
+                  <el-option v-for="item in funcTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="语言" prop="cusLanguageType">
+                <el-select v-model="form.cusLanguageType" style="width: 100%">
+                  <el-option v-for="item in languageOptions" :key="item.value" :label="item.label" :value="item.value" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="函数类型">
+                <el-input :model-value="cusTypeLabel" readonly />
+              </el-form-item>
+            </el-col>
+            <el-col :span="16">
+              <el-form-item label="函数描述">
+                <el-input v-model="form.cusDesc" type="textarea" :rows="2" placeholder="请输入函数描述" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+        </el-form>
+
+        <el-tabs v-model="configTab" class="config-tabs">
+          <el-tab-pane label="入参配置" name="in" />
+          <el-tab-pane label="出参配置" name="out" />
+          <el-tab-pane label="函数体" name="code" />
+        </el-tabs>
+
+        <div v-if="configTab === 'in' || configTab === 'out'">
+          <div class="param-toolbar">
+            <span class="param-title">{{ configTab === 'in' ? '入参配置' : '出参配置' }}</span>
+            <el-button type="primary" size="small" icon="Plus" @click="addParam(configTab)">新增</el-button>
           </div>
-          <el-tabs v-model="paramTab">
-            <el-tab-pane label="入参" name="in" />
-            <el-tab-pane label="出参" name="out" />
-          </el-tabs>
-          <el-table :data="currentParams" border size="small">
-            <el-table-column label="参数名" min-width="130">
+          <el-table :data="currentParams" border size="small" class="param-table">
+            <el-table-column label="#" width="42" align="center">
+              <template #default="{ $index }">{{ $index + 1 }}</template>
+            </el-table-column>
+            <el-table-column label="名称" min-width="130">
               <template #default="{ row }"><el-input v-model="row.cusParaName" size="small" placeholder="参数名" /></template>
             </el-table-column>
-            <el-table-column label="参数中文名" min-width="130">
+            <el-table-column label="中文名" min-width="130">
               <template #default="{ row }"><el-input v-model="row.cusParaNameZh" size="small" placeholder="中文名" /></template>
             </el-table-column>
             <el-table-column label="数据类型" width="120">
               <template #default="{ row }">
                 <el-select v-model="row.cusParaType" size="small">
-                  <el-option v-for="item in paramTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
+                  <el-option v-for="item in paramTypeOptions" :key="item" :label="item" :value="item" />
                 </el-select>
               </template>
             </el-table-column>
-            <el-table-column label="排序" width="80">
-              <template #default="{ row }"><el-input-number v-model="row.cusParaSort" size="small" :min="1" :controls="false" style="width: 100%" /></template>
-            </el-table-column>
-            <el-table-column label="说明" min-width="130">
-              <template #default="{ row }"><el-input v-model="row.cusParaDesc" size="small" placeholder="说明" /></template>
-            </el-table-column>
-            <el-table-column label="必填" width="90">
-              <template #default="{ row }">
-                <el-select v-model="row.cusParaRequired" size="small">
-                  <el-option label="是" :value="1" />
-                  <el-option label="否" :value="0" />
-                </el-select>
-              </template>
+            <el-table-column label="数据精度" width="100">
+              <template #default="{ row }"><el-input v-model="row.cusParaLength" size="small" placeholder="精度" /></template>
             </el-table-column>
             <el-table-column label="控件类型" width="120">
               <template #default="{ row }">
@@ -224,22 +206,65 @@
                 </el-select>
               </template>
             </el-table-column>
+            <el-table-column label="枚举" min-width="120">
+              <template #default="{ row }"><el-input v-model="row.cusParaEnum" size="small" placeholder="字典项" /></template>
+            </el-table-column>
             <el-table-column label="默认值" min-width="120">
               <template #default="{ row }"><el-input v-model="row.cusParaDefaultValue" size="small" placeholder="默认值" /></template>
             </el-table-column>
-            <el-table-column label="操作" width="70" align="center">
+            <el-table-column label="必填" width="70" align="center">
               <template #default="{ row }">
-                <el-button link type="danger" size="small" @click="removeParam(row)">删除</el-button>
+                <el-checkbox :model-value="Number(row.cusParaRequired) === 1" @update:model-value="value => (row.cusParaRequired = value ? 1 : 0)" />
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="130" align="center">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" icon="Top" title="上移" @click="moveParam(row, -1)" />
+                <el-button link type="primary" size="small" icon="Bottom" title="下移" @click="moveParam(row, 1)" />
+                <el-button link type="danger" size="small" icon="Delete" title="删除" @click="removeParam(row)" />
               </template>
             </el-table-column>
           </el-table>
         </div>
-      </el-form>
-      <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
+
+        <div v-else class="code-panel">
+          <el-input v-model="form.cusCodeBlock" type="textarea" :rows="18" class="code-input" spellcheck="false" placeholder="请输入函数代码" />
+        </div>
+      </el-card>
+
+      <div class="action-bar">
+        <el-button @click="cancelEdit">取消</el-button>
+        <el-button type="primary" plain :loading="debugLoading" @click="handleDebug">调试</el-button>
         <el-button type="primary" :loading="saving" @click="saveFunction">保存</el-button>
+      </div>
+    </div>
+
+    <el-dialog v-model="nodeDialogVisible" title="选择函数层级" width="420px">
+      <el-tree
+        :data="treeData"
+        node-key="id"
+        default-expand-all
+        highlight-current
+        :current-node-key="form.cusNode"
+        :expand-on-click-node="false"
+        @node-click="handleSelectNode"
+      >
+        <template #default="{ data }">
+          <span class="tree-node"><span class="tree-name">{{ data.name }}</span></span>
+        </template>
+      </el-tree>
+      <template #footer>
+        <el-button @click="nodeDialogVisible = false">取消</el-button>
       </template>
-    </el-drawer>
+    </el-dialog>
+
+    <el-dialog v-model="debugVisible" title="调试结果" width="680px">
+      <el-alert type="info" :closable="false" title="调试为占位接口，当前不会实际执行函数代码。" class="ai-alert" />
+      <pre class="debug-result">{{ debugResult }}</pre>
+      <template #footer>
+        <el-button type="primary" @click="debugVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="tagVisible" title="设置标签" width="520px">
       <el-form label-width="80px">
@@ -270,7 +295,7 @@
         <el-form-item label="函数描述">
           <el-input v-model="aiForm.cusDesc" type="textarea" :rows="2" placeholder="描述函数用途" />
         </el-form-item>
-        <el-form-item label="编码类型">
+        <el-form-item label="语言">
           <el-select v-model="aiForm.languageType" style="width: 200px">
             <el-option v-for="item in languageOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
@@ -285,7 +310,7 @@
       <template #footer>
         <el-button @click="aiVisible = false">关闭</el-button>
         <el-button type="primary" plain :loading="aiLoading" @click="handleAiGenerate">生成</el-button>
-        <el-button type="primary" :disabled="!aiResult" @click="applyAiResult">填入新增表单</el-button>
+        <el-button type="primary" :disabled="!aiResult" @click="applyAiResult">填入编辑表单</el-button>
       </template>
     </el-dialog>
   </div>
@@ -297,6 +322,7 @@ import {
   addAutoTestFunction,
   aiGenerateAutoTestFunction,
   copyAutoTestFunction,
+  debugAutoTestFunction,
   delAutoTestFunction,
   generateAutoTestSmoke,
   getAutoTestFunction,
@@ -307,33 +333,28 @@ import {
 } from '@/api/autotest/function'
 
 const { proxy } = getCurrentInstance()
+const { autotest_system_name } = proxy.useDict('autotest_system_name')
 
 const cusTypeOptions = [
-  { label: '公共函数', value: 1 },
+  { label: '普通函数', value: 1 },
   { label: '业务函数', value: 2 },
-  { label: '步骤函数', value: 3 }
+  { label: '步骤函数', value: 3 },
+  { label: '工具函数', value: 4 }
 ]
 const funcTypeOptions = [
-  { label: '通用', value: 'common' },
-  { label: '业务', value: 'business' },
-  { label: '步骤', value: 'step' },
-  { label: '工具', value: 'tool' }
+  { label: '普通函数', value: 'normal', cusType: 1 },
+  { label: '业务函数', value: 'business', cusType: 2 },
+  { label: '步骤函数', value: 'step', cusType: 3 },
+  { label: '工具函数', value: 'tool', cusType: 4 }
 ]
 const languageOptions = [
-  { label: 'Python', value: 1 },
-  { label: 'Java', value: 2 },
-  { label: 'JavaScript', value: 3 },
-  { label: 'Shell', value: 4 },
-  { label: 'SQL', value: 5 }
+  { label: 'python', value: 1 },
+  { label: 'java', value: 2 },
+  { label: 'javascript', value: 3 },
+  { label: 'shell', value: 4 },
+  { label: 'sql', value: 5 }
 ]
-const stageOptions = [
-  { label: '调试', value: 'debug' },
-  { label: '正式', value: 'formal' }
-]
-const paramTypeOptions = ['string', 'int', 'long', 'decimal', 'boolean', 'date', 'datetime', 'list', 'json', 'object'].map(value => ({
-  label: value,
-  value
-}))
+const paramTypeOptions = ['String', 'Int', 'Long', 'Decimal', 'Boolean', 'Date', 'DateTime', 'List', 'JSON', 'Object']
 const controlTypeOptions = [
   { label: '输入框', value: 'input' },
   { label: '文本域', value: 'textarea' },
@@ -342,6 +363,12 @@ const controlTypeOptions = [
   { label: '开关', value: 'switch' },
   { label: '日期', value: 'date' },
   { label: '代码', value: 'code' }
+]
+const fallbackSystemOptions = [
+  { label: '核心业务系统', value: 'core' },
+  { label: '交易系统', value: 'trade' },
+  { label: '公共平台', value: 'platform' },
+  { label: '行情系统', value: 'market' }
 ]
 
 const treeRef = ref()
@@ -352,23 +379,71 @@ const treeKeyword = ref('')
 const treeData = ref([])
 const loading = ref(false)
 const saving = ref(false)
+const debugLoading = ref(false)
 const rows = ref([])
 const total = ref(0)
 const selectedIds = ref([])
 const selectedRows = ref([])
+const activeTab = ref('interface')
+const configTab = ref('in')
+const nodeDialogVisible = ref(false)
+const debugVisible = ref(false)
+const debugResult = ref('')
 const query = reactive({ pageNum: 1, pageSize: 15, cusName: undefined, cusType: undefined, cusNode: undefined })
 
-const formVisible = ref(false)
-const form = reactive({})
-const paramTab = ref('in')
+const systemNameOptions = computed(() => {
+  const dicts = autotest_system_name?.value || []
+  return dicts.length ? dicts : fallbackSystemOptions
+})
+
+function normalizeFuncType(value) {
+  if (!value) return 'normal'
+  if (value === 'common') return 'normal'
+  return value
+}
+
+function cusTypeFromFuncType(funcType) {
+  return funcTypeOptions.find(item => item.value === normalizeFuncType(funcType))?.cusType ?? 1
+}
+
+function defaultForm() {
+  return {
+    id: undefined,
+    cusName: '',
+    cusNameZh: '',
+    systemName: '',
+    cusNode: query.cusNode || '',
+    isStepFunction: 0,
+    funcType: 'normal',
+    cusType: 1,
+    cusLanguageType: 1,
+    cusDesc: '',
+    cusCodeBlock: '',
+    cusStage: 'debug',
+    cusProjectId: undefined,
+    params: [],
+    tags: []
+  }
+}
+
+const form = reactive(defaultForm())
 const rules = {
   cusName: [{ required: true, message: '函数名称不能为空', trigger: 'blur' }],
-  cusNode: [{ required: true, message: '请选择函数目录', trigger: 'change' }],
-  cusType: [{ required: true, message: '请选择函数类型', trigger: 'change' }]
+  cusNameZh: [{ required: true, message: '函数中文名称不能为空', trigger: 'blur' }],
+  systemName: [{ required: true, message: '请选择系统名称', trigger: 'change' }],
+  cusNode: [{ required: true, message: '请选择函数层级', trigger: 'change' }],
+  isStepFunction: [{ required: true, message: '请选择是否步骤函数', trigger: 'change' }],
+  funcType: [{ required: true, message: '请选择功能类型', trigger: 'change' }],
+  cusLanguageType: [{ required: true, message: '请选择语言', trigger: 'change' }]
 }
 const currentParams = computed(() =>
-  (form.params || []).filter(item => (item.cusParaIoType || 'in').toLowerCase() === paramTab.value)
+  (form.params || []).filter(item => (item.cusParaIoType || 'in').toLowerCase() === configTab.value)
 )
+const cusTypeLabel = computed(() => {
+  const option = cusTypeOptions.find(item => item.value === form.cusType)
+  return option?.label || optionLabel(cusTypeOptions, form.cusType)
+})
+const selectedNodePath = computed(() => findNodePath(treeData.value, form.cusNode))
 
 const tagVisible = ref(false)
 const tagNames = ref([])
@@ -382,12 +457,28 @@ function optionLabel(options, value) {
   return matched ? matched.label : value ?? '-'
 }
 
+function findNodePath(nodes, nodeId, parents = []) {
+  for (const node of nodes || []) {
+    const path = [...parents, node.name]
+    if (node.id === nodeId) return path.join(' / ')
+    const childPath = findNodePath(node.children || [], nodeId, path)
+    if (childPath) return childPath
+  }
+  return ''
+}
+
 function filterNode(value, data) {
   if (!value) return true
   return (data.name || '').toLowerCase().includes(value.toLowerCase())
 }
 
 watch(treeKeyword, value => treeRef.value?.filter(value))
+
+function handleTabChange(name) {
+  if (name === 'edit' && !form.cusNode && treeData.value.length) {
+    form.cusNode = treeData.value[0].id
+  }
+}
 
 function indexMethod(index) {
   return (query.pageNum - 1) * query.pageSize + index + 1
@@ -444,68 +535,103 @@ function handleSelectionChange(selection) {
   selectedIds.value = selection.map(item => item.id)
 }
 
-function defaultForm() {
-  return {
-    id: undefined,
-    cusName: '',
-    cusNameZh: '',
-    cusNode: query.cusNode || '',
-    cusType: 1,
-    cusDesc: '',
-    cusIsStep: '0',
-    cusLanguageType: 1,
-    cusCodeBlock: '',
-    cusStage: 'debug',
-    funcType: 'common',
-    systemName: '',
-    cusProjectId: undefined,
-    params: [],
-    tags: []
-  }
+function resetFormData(payload) {
+  Object.keys(form).forEach(key => delete form[key])
+  Object.assign(form, defaultForm(), payload)
 }
 
 function openAdd() {
-  Object.keys(form).forEach(key => delete form[key])
-  Object.assign(form, defaultForm())
-  paramTab.value = 'in'
-  formVisible.value = true
+  resetFormData({})
+  configTab.value = 'in'
+  activeTab.value = 'edit'
+  nextTick(() => formRef.value?.clearValidate())
 }
 
 function openEdit(row) {
   getAutoTestFunction(row.id).then(res => {
     const detail = res.data || {}
-    Object.keys(form).forEach(key => delete form[key])
-    Object.assign(form, defaultForm(), detail, {
-      cusIsStep: detail.cusIsStep == null ? '0' : String(detail.cusIsStep),
+    const funcType = normalizeFuncType(detail.funcType)
+    const stepValue = detail.isStepFunction == null
+      ? String(detail.cusIsStep) === '1' ? 1 : 0
+      : Number(detail.isStepFunction) ? 1 : 0
+    resetFormData({
+      ...detail,
+      funcType,
+      cusType: detail.cusType ?? cusTypeFromFuncType(funcType),
+      isStepFunction: stepValue,
       params: (detail.params || []).map(item => ({ ...item })),
       tags: detail.tags || []
     })
-    paramTab.value = 'in'
-    formVisible.value = true
+    configTab.value = 'in'
+    activeTab.value = 'edit'
+    nextTick(() => formRef.value?.clearValidate())
   })
+}
+
+function cancelEdit() {
+  activeTab.value = 'interface'
+}
+
+function openNodeDialog() {
+  nodeDialogVisible.value = true
+}
+
+function handleSelectNode(data) {
+  form.cusNode = data.id
+  nodeDialogVisible.value = false
+  formRef.value?.clearValidate('cusNode')
+}
+
+function handleFuncTypeChange(value) {
+  form.cusType = cusTypeFromFuncType(value)
 }
 
 function addParam(ioType) {
   if (!form.params) form.params = []
-  const maxSort = (form.params || []).reduce((max, item) => Math.max(max, Number(item.cusParaSort) || 0), 0)
+  const group = form.params.filter(item => (item.cusParaIoType || 'in').toLowerCase() === ioType)
   form.params.push({
     cusInParaSid: undefined,
     cusParaName: '',
     cusParaNameZh: '',
-    cusParaType: 'string',
-    cusParaSort: maxSort + 1,
+    cusParaType: 'String',
+    cusParaLength: '',
+    cusParaSort: group.length + 1,
     cusParaIoType: ioType,
     cusParaDesc: '',
     cusParaRequired: 0,
     cusControlType: 'input',
+    cusParaEnum: '',
     cusParaDefaultValue: ''
   })
-  paramTab.value = ioType
 }
 
 function removeParam(row) {
   const index = (form.params || []).indexOf(row)
   if (index >= 0) form.params.splice(index, 1)
+  renumberParams((row.cusParaIoType || 'in').toLowerCase())
+}
+
+function moveParam(row, offset) {
+  const ioType = (row.cusParaIoType || 'in').toLowerCase()
+  const list = form.params || []
+  const group = list.filter(item => (item.cusParaIoType || 'in').toLowerCase() === ioType)
+  const currentIndex = group.indexOf(row)
+  const targetIndex = currentIndex + offset
+  if (targetIndex < 0 || targetIndex >= group.length) return
+  const currentFullIndex = list.indexOf(row)
+  const targetFullIndex = list.indexOf(group[targetIndex])
+  list.splice(currentFullIndex, 1)
+  list.splice(targetFullIndex, 0, row)
+  renumberParams(ioType)
+}
+
+function renumberParams(ioType) {
+  let sortNo = 1
+  ;(form.params || []).forEach(item => {
+    if ((item.cusParaIoType || 'in').toLowerCase() === ioType) {
+      item.cusParaSort = sortNo++
+    }
+  })
 }
 
 function saveFunction() {
@@ -516,12 +642,27 @@ function saveFunction() {
     request({ ...form })
       .then(() => {
         proxy.$modal.msgSuccess('保存成功')
-        formVisible.value = false
+        activeTab.value = 'interface'
         loadTree()
         load()
       })
       .finally(() => {
         saving.value = false
+      })
+  })
+}
+
+function handleDebug() {
+  formRef.value.validate(valid => {
+    if (!valid) return
+    debugLoading.value = true
+    debugAutoTestFunction({ ...form })
+      .then(res => {
+        debugResult.value = JSON.stringify(res.data || {}, null, 2)
+        debugVisible.value = true
+      })
+      .finally(() => {
+        debugLoading.value = false
       })
   })
 }
@@ -584,18 +725,17 @@ function handleAiGenerate() {
 }
 
 function applyAiResult() {
-  const aiValues = { ...aiForm, codeBlock: aiResult.value }
+  const values = { ...aiForm, codeBlock: aiResult.value }
   aiVisible.value = false
-  Object.keys(form).forEach(key => delete form[key])
-  Object.assign(form, defaultForm(), {
-    cusName: aiValues.cusName,
-    cusNameZh: aiValues.cusNameZh,
-    cusDesc: aiValues.cusDesc,
-    cusLanguageType: aiValues.languageType,
-    cusCodeBlock: aiValues.codeBlock
+  resetFormData({
+    cusName: values.cusName,
+    cusNameZh: values.cusNameZh,
+    cusDesc: values.cusDesc,
+    cusLanguageType: values.languageType,
+    cusCodeBlock: values.codeBlock
   })
-  paramTab.value = 'in'
-  formVisible.value = true
+  configTab.value = 'in'
+  activeTab.value = 'edit'
 }
 
 function handleGenerateSmoke() {
@@ -610,7 +750,8 @@ load()
 
 <style scoped>
 .function-page { padding: 16px; }
-.function-layout { display: flex; gap: 16px; min-height: calc(100vh - 110px); }
+.page-tabs { margin-bottom: 4px; }
+.function-layout { display: flex; gap: 16px; min-height: calc(100vh - 150px); }
 .tree-panel { width: 280px; flex-shrink: 0; border: 1px solid var(--el-border-color-lighter); border-radius: 4px; padding: 12px; display: flex; flex-direction: column; background: var(--el-bg-color); }
 .panel-title { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
 .tree-search { margin-bottom: 10px; }
@@ -624,10 +765,17 @@ load()
 .selected-tip { color: var(--el-text-color-secondary); font-size: 13px; }
 .function-table { width: 100%; }
 .tag-item { margin: 2px 4px 2px 0; }
-.function-form { padding-right: 12px; }
-.code-input :deep(textarea) { font-family: Consolas, Monaco, monospace; font-size: 13px; }
-.param-section { margin-top: 8px; }
-.param-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.ui-placeholder { min-height: 360px; }
+.edit-view { padding-bottom: 12px; }
+.edit-card { margin-bottom: 12px; }
+.section-title { font-size: 15px; font-weight: 600; margin-bottom: 16px; }
+.clickable-input :deep(input) { cursor: pointer; }
+.config-tabs { margin-top: 8px; }
+.param-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .param-title { font-weight: 600; }
+.param-table { width: 100%; }
+.code-input :deep(textarea) { font-family: Consolas, Monaco, monospace; font-size: 13px; }
+.action-bar { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 16px; background: var(--el-bg-color); border: 1px solid var(--el-border-color-lighter); border-radius: 4px; }
+.debug-result { max-height: 360px; overflow: auto; margin: 0; padding: 12px; background: #f5f7fa; border-radius: 4px; font-size: 12px; line-height: 1.6; }
 .ai-alert { margin-bottom: 14px; }
 </style>
