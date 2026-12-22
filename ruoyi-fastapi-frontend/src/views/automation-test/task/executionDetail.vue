@@ -2,8 +2,11 @@
   <div class="app-container exec-detail-page">
     <el-card shadow="never" class="summary-card">
       <div class="page-heading">
-        <span class="heading-bar" />
-        <span class="heading-title">执行详情</span>
+        <div class="heading-left">
+          <span class="heading-bar" />
+          <span class="heading-title">执行详情</span>
+        </div>
+        <el-button @click="goBack">返回</el-button>
       </div>
       <div class="summary-header">
         <div class="title-area">
@@ -235,6 +238,10 @@ function statusMeta(status) {
   return map[status] || { label: '未知', type: 'info' }
 }
 
+function goBack() {
+  router.push('/project-implementation/automation-test/task')
+}
+
 function copyRecordId() {
   const value = detail.recordId || recordId.value
   if (value && navigator.clipboard?.writeText) {
@@ -375,7 +382,8 @@ refreshAll()
 <style scoped>
 .exec-detail-page { padding: 16px; }
 .summary-card { margin-bottom: 14px; }
-.page-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.page-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.heading-left { display: flex; align-items: center; gap: 8px; }
 .heading-bar { width: 3px; height: 16px; border-radius: 2px; background: var(--el-color-primary); }
 .heading-title { font-size: 15px; font-weight: 600; color: var(--el-text-color-primary); }
 .summary-header { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }

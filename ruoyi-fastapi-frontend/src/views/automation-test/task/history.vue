@@ -1,10 +1,11 @@
 <template>
   <div class="app-container history-page">
     <div class="page-header">
-      <div class="page-header-left">
-        <el-button link type="primary" icon="ArrowLeft" @click="router.push('/project-implementation/automation-test/task')">返回任务列表</el-button>
+      <div class="page-heading">
+        <span class="heading-bar" />
         <span class="page-title">历史统计</span>
       </div>
+      <el-button @click="goBack">返回</el-button>
     </div>
 
     <el-form :inline="true" :model="query" class="query-form">
@@ -83,7 +84,6 @@
 <script setup name="AutoTestTaskHistory">
 import { nextTick, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft } from '@element-plus/icons-vue'
 import { deleteHistoryRecords, listHistoryStats } from '@/api/autotest/task'
 
 const { proxy } = getCurrentInstance()
@@ -100,6 +100,10 @@ const envOptions = [
   { label: '预发环境', value: 'pre' },
   { label: '生产环境', value: 'prod' }
 ]
+
+function goBack() {
+  router.push('/project-implementation/automation-test/task')
+}
 
 function statusMeta(status) {
   const map = {
@@ -184,9 +188,10 @@ load()
 
 <style scoped>
 .history-page { padding: 16px; }
-.page-header { margin-bottom: 12px; }
-.page-header-left { display: flex; align-items: center; gap: 12px; }
-.page-title { font-size: 16px; font-weight: 600; }
+.page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.page-heading { display: flex; align-items: center; gap: 8px; }
+.heading-bar { width: 3px; height: 16px; border-radius: 2px; background: var(--el-color-primary); }
+.page-title { font-size: 15px; font-weight: 600; }
 .query-form { margin-bottom: 4px; }
 .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .selected-tip { color: var(--el-text-color-secondary); font-size: 13px; }

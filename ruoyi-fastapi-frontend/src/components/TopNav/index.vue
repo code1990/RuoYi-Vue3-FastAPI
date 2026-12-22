@@ -91,7 +91,7 @@ const topMenus = computed(() => {
 const flatMenus = computed(() => flattenMenus(topMenus.value))
 
 const activeMenu = computed(() => {
-  const currentPath = route.path
+  const currentPath = route.meta?.activeMenu || route.path
   if (currentPath === '/noRedirect' || currentPath === '/noredirect') {
     return topMenus.value[0]?.path || currentPath
   }
