@@ -23,6 +23,9 @@ class FutureQuoteModel(BaseModel):
     up_px: float | None = None
     down_px: float | None = None
     night_session_open: bool = False
+    last_trade_date: str = ''
+    delivery_days: int | None = None
+    near_delivery: bool = False
 
 
 class FutureQuotePageModel(BaseModel):

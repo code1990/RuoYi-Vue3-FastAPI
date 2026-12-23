@@ -9,7 +9,7 @@
     <section class="body">
       <aside class="contracts">
         <div class="side-title">
-          <span>国内主力合约 <em>{{ sortedQuotes.length }}/{{ quotes.length }}</em></span>
+          <span>国内可交易合约 <em>{{ sortedQuotes.length }}/{{ quotes.length }}</em></span>
           <span
             class="signal-summary"
             :class="{ active: signalOnly }"
@@ -51,6 +51,7 @@
                 {{ quote.dailySignal.signalType === 'red' ? '红叉' : '绿叉' }}
               </span>
             </small>
+            <em v-if="quote.nearDelivery" class="delivery-tag">临近交割 {{ quote.deliveryDays }}天</em>
           </span>
           <strong>{{ price(quote.lastPx) }}</strong>
           <i :class="trend(quote.pxChangeRate)">{{ percent(quote.pxChangeRate) }}</i>
@@ -67,6 +68,7 @@
         <div class="selected">
           <b>{{ selected?.contractName || '选择合约' }}</b>
           <span>{{ selected?.contractCode }}</span>
+          <em v-if="selected?.nearDelivery" class="delivery-selected">临近交割 · 剩余 {{ selected.deliveryDays }} 天（最后交易日 {{ selected.lastTradeDate }}）</em>
           <strong :class="trend(selected?.pxChangeRate)">{{ price(selected?.lastPx) }}　{{ percent(selected?.pxChangeRate) }}</strong>
         </div>
         <article class="intraday">
@@ -245,6 +247,8 @@ header button { border: 1px solid #647894; background: transparent; color: #eef3
 .daily-tag { display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: 2px; font-size: 10px; line-height: 15px; vertical-align: baseline; }
 .daily-tag.red { color: #d84343; background: #fdecec; }
 .daily-tag.green { color: #19a06c; background: #e8f7f0; }
+.delivery-tag { display: inline-block; margin-top: 2px; padding: 0 4px; border-radius: 2px; color: #19a06c; background: #e8f7f0; font-size: 10px; line-height: 15px; font-style: normal; }
+.selected .delivery-selected { padding: 2px 6px; border-radius: 3px; background: #e8f7f0; color: #19a06c; font-size: 11px; font-style: normal; }
 .contracts strong, .contracts i { font-size: 12px; font-style: normal; }
 .signal-cell { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 12px; font-weight: 700; }
 .signal-cell b.red { color: #d84343; }

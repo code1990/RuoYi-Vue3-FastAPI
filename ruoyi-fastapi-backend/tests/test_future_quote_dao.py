@@ -1,6 +1,7 @@
 import sqlite3
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
@@ -29,7 +30,7 @@ class FutureQuoteDaoTest(unittest.TestCase):
             path = Path(directory) / 'future.db'
             with sqlite3.connect(path) as connection:
                 connection.executescript('CREATE TABLE t_future_quote (contract_code TEXT, market_code TEXT, product_code TEXT, market_date TEXT, last_px TEXT, px_change TEXT, px_change_rate TEXT, open_px TEXT, high_px TEXT, low_px TEXT, prev_settlement TEXT, payload_json TEXT); CREATE TABLE t_future_product (market_code TEXT, product_code TEXT, market_name TEXT, product_name TEXT);')
-                connection.execute("INSERT INTO t_future_quote VALUES ('MA2501.XZCE','XZCE','MA','20250101','3000','0','0','3000','3000','3000','3000','{\"prod_name\":\"甲醇主力\",\"contract_unit\":10}')")
+                connection.execute("INSERT INTO t_future_quote VALUES ('MA888.XZCE','XZCE','MA','20250101','3000','0','0','3000','3000','3000','3000','{\"prod_name\":\"甲醇主力\",\"contract_unit\":10}')")
                 connection.execute("INSERT INTO t_future_product VALUES ('XZCE','MA','郑州商品交易所','甲醇')")
 
             class Response:
@@ -61,13 +62,29 @@ class FutureQuoteDaoTest(unittest.TestCase):
             path = Path(directory) / 'future.db'
             with sqlite3.connect(path) as connection:
                 connection.executescript('CREATE TABLE t_future_quote (contract_code TEXT, market_code TEXT, product_code TEXT, market_date TEXT, last_px TEXT, px_change TEXT, px_change_rate TEXT, open_px TEXT, high_px TEXT, low_px TEXT, prev_settlement TEXT, payload_json TEXT); CREATE TABLE t_future_product (market_code TEXT, product_code TEXT, market_name TEXT, product_name TEXT);')
-                connection.execute("INSERT INTO t_future_quote VALUES ('RU888.XSGE','XSGE','FC.RU','20261001','20000','100','1.2','19900','20100','19800','19900','{\"prod_name\":\"橡胶主力\",\"min5_chgpct\":0.2,\"contract_unit\":10}')")
-                connection.execute("INSERT INTO t_future_quote VALUES ('RU2610.XSGE','XSGE','FC.RU','20261001','20100','200','2','20000','20200','19900','19900','{\"prod_name\":\"橡胶2610\",\"current_amount\":999}')")
+                connection.execute("INSERT INTO t_future_quote VALUES ('RU888.XSGE','XSGE','FC.RU','20261001','20000','100','1.2','19900','20100','19800','19900','{\"prod_name\":\"橡胶主力\",\"min5_chgpct\":0.2,\"contract_unit\":10,\"business_amount\":999999}')")
+                connection.execute("INSERT INTO t_future_quote VALUES ('RU2610.XSGE','XSGE','FC.RU','20261001','20100','200','2','20000','20200','19900','19900','{\"prod_name\":\"橡胶2610\",\"current_amount\":999,\"business_amount\":100}')")
                 connection.execute("INSERT INTO t_future_quote VALUES ('CU888.XSGE','XSGE','FC.CU','20261001','1','1','1','0','1','1','1','{}')")
                 connection.execute("INSERT INTO t_future_quote VALUES ('NG001.NYMEX','NYMEX','FC.NG','20261001','3','-0.1','-2','3.1','3.2','2.9','3.1','{}')")
                 connection.execute("INSERT INTO t_future_product VALUES ('XSGE','FC.RU','上海期货交易所','橡胶')")
-            rows, total = FutureQuoteDao.get_page(str(path), 'domestic', None, 1, 50)
-            self.assertEqual((total, rows[0]['contract_code'], rows[0]['contract_name'], rows[0]['min5_chgpct'], rows[0]['contract_unit']), (1, 'RU888.XSGE', '橡胶主力', 0.2, 10.0))
+            with patch.object(FutureQuoteDao, '_today', return_value=date(2026, 10, 1)):
+                rows, total = FutureQuoteDao.get_page(str(path), 'domestic', None, 1, 50)
+            self.assertEqual((total, rows[0]['contract_code'], rows[0]['contract_name'], rows[0]['min5_chgpct'], rows[0]['contract_unit']), (1, 'RU2610.XSGE', '橡胶2610', None, 1.0))
+
+    def test_prefers_active_real_contract_and_marks_near_delivery_by_month(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'future.db'
+            with sqlite3.connect(path) as connection:
+                connection.executescript('CREATE TABLE t_future_quote (contract_code TEXT, market_code TEXT, product_code TEXT, market_date TEXT, last_px TEXT, px_change TEXT, px_change_rate TEXT, open_px TEXT, high_px TEXT, low_px TEXT, prev_settlement TEXT, payload_json TEXT); CREATE TABLE t_future_product (market_code TEXT, product_code TEXT, market_name TEXT, product_name TEXT); CREATE TABLE t_future_contract (thscode TEXT, last_trade_date TEXT);')
+                connection.execute("INSERT INTO t_future_quote VALUES ('MA888.XZCE','XZCE','FC.MA','20260920','3000','0','0','3000','3000','3000','3000','{\"prod_name\":\"甲醇主力\",\"business_amount\":999999}')")
+                connection.execute("INSERT INTO t_future_quote VALUES ('MA612.XZCE','XZCE','FC.MA','20260915','2900','0','0','2900','2900','2900','2900','{\"prod_name\":\"甲醇2612\",\"business_amount\":9000}')")
+                connection.execute("INSERT INTO t_future_quote VALUES ('MA701.XZCE','XZCE','FC.MA','20260920','3000','0','1','3000','3000','3000','3000','{\"prod_name\":\"甲醇2701\",\"business_amount\":5000}')")
+                connection.execute("INSERT INTO t_future_quote VALUES ('MA705.XZCE','XZCE','FC.MA','20260920','3100','0','2','3100','3100','3100','3100','{\"prod_name\":\"甲醇2705\",\"business_amount\":1000}')")
+                connection.execute("INSERT INTO t_future_product VALUES ('XZCE','FC.MA','郑州商品交易所','甲醇')")
+                connection.execute("INSERT INTO t_future_contract VALUES ('MA612.CZC','20260915'), ('MA701.CZC','20261015'), ('MA705.CZC','20270515')")
+            with patch.object(FutureQuoteDao, '_today', return_value=date(2026, 9, 20)):
+                rows, total = FutureQuoteDao.get_page(str(path), 'domestic', None, 1, 50)
+            self.assertEqual((total, rows[0]['contract_code'], rows[0]['last_trade_date'], rows[0]['delivery_days'], rows[0]['near_delivery']), (1, 'MA701.XZCE', '2026-10-15', 25, True))
 
     def test_calculates_opening_profit_effect_and_stock_comparison(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

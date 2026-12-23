@@ -13,6 +13,14 @@ class FutureKlineService:
     PERIODS = {'1m': 1, '5m': 2, '15m': 3, '30m': 4, '60m': 5, '1d': 6, '1w': 7, '1mo': 8, '1y': 9, 'minute': 10, '5d': 11}
     EXCHANGES = {'XSGE': 'SHF', 'XDCE': 'DCE', 'XZCE': 'CZC', 'XGFE': 'GFEX', 'SHGE': 'SHGE'}
 
+    @staticmethod
+    def _is_real_contract(contract_code: str) -> bool:
+        match = re.match(r'([A-Z]+)(\d+)\.([A-Z]+)$', contract_code)
+        if not match:
+            return False
+        digits = match.group(2)
+        return not (len(digits) < 3 or digits in ('000', '888') or digits.startswith('0Y') or digits.endswith('8888'))
+
     @classmethod
     def _get_local_daily_rows(cls, contract_code: str, count: int) -> list[dict[str, Any]]:
         match = re.match(r'([A-Z]+)\d+\.([A-Z]+)$', contract_code)
@@ -104,12 +112,15 @@ class FutureKlineService:
             # trend 接口是新华财经页面自身使用的逐分钟分时源；kline 的 10/11 档为稀疏 K 线数据。
             rows = cls._get_trend_rows(contract_code, 'real_trend' if period == 'minute' else 'trend5day')
         elif period == '1d':
-            rows = cls._get_local_daily_rows(contract_code, count)
-            today_row = cls._get_rows(contract_code, cls.PERIODS[period], 1 if rows else count)
-            if not rows:
-                rows = today_row
-            if today_row and (not rows or str(today_row[-1]['time'])[:8] > str(rows[-1]['time'])[:8]):
-                rows = [*rows, today_row[-1]][-count:]
+            if cls._is_real_contract(contract_code):
+                rows = cls._get_rows(contract_code, cls.PERIODS[period], count)
+            else:
+                rows = cls._get_local_daily_rows(contract_code, count)
+                today_row = cls._get_rows(contract_code, cls.PERIODS[period], 1 if rows else count)
+                if not rows:
+                    rows = today_row
+                if today_row and (not rows or str(today_row[-1]['time'])[:8] > str(rows[-1]['time'])[:8]):
+                    rows = [*rows, today_row[-1]][-count:]
         else:
             rows = cls._get_rows(contract_code, cls.PERIODS[period], count)
         if period == '5d':
