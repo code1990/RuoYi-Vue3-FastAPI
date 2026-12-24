@@ -14,18 +14,17 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getFutureKdjSignals, getFutureKline } from '@/api/future/kline'
 import { registerKdjSignals, resolveKdjContractCode } from '@/utils/kdjSignal'
+import { loadHqChart } from '@/utils/hqchartLoader'
 
 const props = defineProps({ contractCode: { type: String, required: true }, contractName: { type: String, default: '' }, period: { type: String, required: true }, refreshTick: { type: Number, default: 0 } })
 const element = ref(null)
 const error = ref('')
 let chart
-let hqChartPromise
 let minuteTimes = []
 let signalRows = []
 let markerTimers = []
 let resizeObserver
 const markers = ref([])
-const hqChartUrl = '/hqchart/' + 'umychart.web.js'
 
 const periodId = { '15m': 6, '60m': 8, '1d': 0 }
 const hqSymbol = value => String(value || '').replace(/\.XSGE$/i, '.SHFE').replace(/\.XDCE$/i, '.DCE').replace(/\.XZCE$/i, '.CZCE').replace(/\.XGFE$/i, '.GZFE').replace(/\.XCFE$/i, '.CFFEX').replace(/\.SHGE$/i, '.SHFE')
@@ -81,14 +80,20 @@ function drawMarkers() {
   signalRows.forEach(signal => {
     const barTime = Number(signal.barTime)
     let index = -1
+    const firstTime = minuteTimes[0]
+    const lastTime = minuteTimes[minuteTimes.length - 1]
     if (signal.timeframe === '1d') {
       const dateText = String(barTime).slice(0, 8)
+      const firstDate = String(firstTime).slice(0, 8)
+      const lastDate = String(lastTime).slice(0, 8)
+      if (dateText < firstDate || dateText > lastDate) return
       for (let i = minuteTimes.length - 1; i >= 0; i -= 1) { if (String(minuteTimes[i]).slice(0, 8) === dateText) { index = i; break } }
-      if (index < 0) index = minuteTimes.length - 1
+      if (index < 0) return
     } else {
+      if (barTime < firstTime || barTime > lastTime) return
       index = minuteTimes.findIndex(time => time === barTime)
-      if (index < 0) index = minuteTimes.findIndex(time => time >= barTime)
-      if (index < 0) index = minuteTimes.length - 1
+      if (index < 0) index = minuteTimes.findIndex(time => time > barTime)
+      if (index < 0) return
     }
     if (index < 0) return
     let x = typeof frame?.GetXFromIndex === 'function' ? Number(frame.GetXFromIndex(index)) : (index + 0.5) / minuteTimes.length * width
@@ -126,16 +131,6 @@ function destroy() {
   chart?.ChartDestroy?.()
   chart = null
   if (element.value) element.value.replaceChildren()
-}
-function loadHqChart() {
-  hqChartPromise ||= fetch(hqChartUrl).then(response => {
-    if (!response.ok) throw new Error('hqchart load failed: ' + response.status)
-    return response.text()
-  }).then(text => {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }))
-    return import(/* @vite-ignore */ url).then(module => module.default)
-  })
-  return hqChartPromise
 }
 async function create() {
   destroy()
