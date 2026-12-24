@@ -1,8 +1,10 @@
 import re
 import sqlite3
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from time import time
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -12,6 +14,16 @@ from config.env import AppConfig
 class FutureKlineService:
     PERIODS = {'1m': 1, '5m': 2, '15m': 3, '30m': 4, '60m': 5, '1d': 6, '1w': 7, '1mo': 8, '1y': 9, 'minute': 10, '5d': 11}
     EXCHANGES = {'XSGE': 'SHF', 'XDCE': 'DCE', 'XZCE': 'CZC', 'XGFE': 'GFEX', 'SHGE': 'SHGE'}
+
+    @staticmethod
+    def _not_future_bar(bar_time: object) -> bool:
+        text = str(bar_time or '')
+        now = datetime.now(ZoneInfo('Asia/Shanghai'))
+        if len(text) == 8:
+            return text <= now.strftime('%Y%m%d')
+        if len(text) == 12:
+            return text <= now.strftime('%Y%m%d%H%M')
+        return True
 
     @staticmethod
     def _is_real_contract(contract_code: str) -> bool:
@@ -104,7 +116,7 @@ class FutureKlineService:
                 'volume': row[indexes['business_amount']] if 'business_amount' in indexes else None,
                 'turnover': row[indexes['business_balance']] if 'business_balance' in indexes else None,
             })
-        return result
+        return [item for item in result if cls._not_future_bar(item['time'])]
 
     @classmethod
     def get(cls, contract_code: str, period: str, count: int) -> dict[str, Any]:
