@@ -13,7 +13,7 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getFutureKdjSignals, getFutureKline } from '@/api/future/kline'
-import { registerKdjSignals } from '@/utils/kdjSignal'
+import { registerKdjSignals, resolveKdjContractCode } from '@/utils/kdjSignal'
 
 const props = defineProps({ contractCode: { type: String, required: true }, contractName: { type: String, default: '' }, period: { type: String, required: true }, refreshTick: { type: Number, default: 0 } })
 const element = ref(null)
@@ -111,7 +111,7 @@ function drawMarkers() {
 async function loadSignals() {
   if (props.period !== 'minute') return
   try {
-    const response = await getFutureKdjSignals({ contractCode: props.contractCode })
+    const response = await getFutureKdjSignals({ contractCode: resolveKdjContractCode(props.contractCode) })
     signalRows = response.data?.rows || []
   } catch {
     signalRows = []

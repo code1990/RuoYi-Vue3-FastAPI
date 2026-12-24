@@ -15,3 +15,10 @@ DRAWICON(CROSS(K,RSV),10,2);`
 })
 
 export const registerKdjSignals = indexScript => indexScript.AddIndex([createKdjSignal(9), createKdjSignal(90)])
+export const resolveKdjContractCode = code => {
+  const match = String(code || '').toUpperCase().match(/^([A-Z]+)(\d+)\.([A-Z]+)$/)
+  if (!match) return code
+  const digits = match[2]
+  if (digits.length < 3 || digits === '000' || digits === '888' || digits.startsWith('0Y') || digits.endsWith('8888')) return code
+  return match[1] + '888.' + match[3]
+}

@@ -92,6 +92,7 @@ import { useRouter } from 'vue-router'
 import FutureHqChart from '@/components/FutureHqChart.vue'
 import { listFutureQuote } from '@/api/future/market'
 import { getFutureDailyKdjSignals } from '@/api/future/kline'
+import { resolveKdjContractCode } from '@/utils/kdjSignal'
 
 const router = useRouter()
 const quotes = ref([])
@@ -113,7 +114,7 @@ const periods = [
 const quotesWithSignals = computed(() =>
   quotes.value.map(quote => ({
     ...quote,
-    dailySignal: dailySignals.value[quote.contractCode] || dailySignals.value[String(quote.contractCode || '').toUpperCase()] || null
+    dailySignal: dailySignals.value[quote.contractCode] || dailySignals.value[String(quote.contractCode || '').toUpperCase()] || dailySignals.value[resolveKdjContractCode(quote.contractCode)] || null
   }))
 )
 
