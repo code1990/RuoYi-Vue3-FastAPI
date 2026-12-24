@@ -69,7 +69,7 @@ class FutureQuoteDaoTest(unittest.TestCase):
                 connection.execute("INSERT INTO t_future_product VALUES ('XSGE','FC.RU','上海期货交易所','橡胶')")
             with patch.object(FutureQuoteDao, '_today', return_value=date(2026, 10, 1)):
                 rows, total = FutureQuoteDao.get_page(str(path), 'domestic', None, 1, 50)
-            self.assertEqual((total, rows[0]['contract_code'], rows[0]['contract_name'], rows[0]['min5_chgpct'], rows[0]['contract_unit']), (1, 'RU2610.XSGE', '橡胶2610', None, 1.0))
+            self.assertEqual((total, rows[0]['contract_code'], rows[0]['contract_name'], rows[0]['min5_chgpct'], rows[0]['contract_unit']), (1, 'RU888.XSGE', '橡胶主力', 0.2, 10.0))
 
     def test_prefers_active_real_contract_and_marks_near_delivery_by_month(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -83,7 +83,7 @@ class FutureQuoteDaoTest(unittest.TestCase):
                 connection.execute("INSERT INTO t_future_product VALUES ('XZCE','FC.MA','郑州商品交易所','甲醇')")
                 connection.execute("INSERT INTO t_future_contract VALUES ('MA612.CZC','20260915'), ('MA701.CZC','20261015'), ('MA705.CZC','20270515')")
             with patch.object(FutureQuoteDao, '_today', return_value=date(2026, 9, 20)):
-                rows, total = FutureQuoteDao.get_page(str(path), 'domestic', None, 1, 50)
+                rows, total = FutureQuoteDao.get_page(str(path), 'domestic', None, 1, 50, contract_mode='real')
             self.assertEqual((total, rows[0]['contract_code'], rows[0]['last_trade_date'], rows[0]['delivery_days'], rows[0]['near_delivery']), (1, 'MA701.XZCE', '2026-10-15', 25, True))
 
     def test_calculates_opening_profit_effect_and_stock_comparison(self) -> None:

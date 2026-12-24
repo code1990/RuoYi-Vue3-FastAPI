@@ -141,10 +141,11 @@ class FutureQuoteDao:
         return expiry_map.get(f'{base}.{exchange}', '')
 
     @classmethod
-    def get_page(cls, database_path: str, scope: str, keyword: str | None, page_num: int, page_size: int, live: bool = False) -> tuple[list[dict], int]:
+    def get_page(cls, database_path: str, scope: str, keyword: str | None, page_num: int, page_size: int, live: bool = False, contract_mode: str = 'main') -> tuple[list[dict], int]:
         path = Path(database_path)
         if not path.is_file():
             raise FileNotFoundError(f'Future statistics database does not exist: {path}')
+        select_real = scope == 'domestic' and contract_mode == 'real'
         marks = ','.join('?' for _ in cls.MARKETS[scope])
         where = [f'q.market_code IN ({marks})']
         params: list[object] = [*cls.MARKETS[scope]]
@@ -159,7 +160,7 @@ class FutureQuoteDao:
                 params,
             ).fetchall()
             expiry_map: dict[str, str] = {}
-            if scope == 'domestic':
+            if select_real:
                 try:
                     expiry_map = dict(connection.execute(
                         "SELECT thscode, last_trade_date FROM t_future_contract WHERE last_trade_date IS NOT NULL AND last_trade_date <> ''"
@@ -168,7 +169,7 @@ class FutureQuoteDao:
                     expiry_map = {}
         today = cls._today()
         actual_selected: dict[tuple, tuple[tuple[float, float], dict]] = {}
-        fallback_selected: dict[tuple, tuple[tuple[int, float], dict]] = {}
+        main_selected: dict[tuple, tuple[tuple[int, float], dict]] = {}
         for row in result:
             item = dict(row)
             if cls.number(item['open_px']) == 0:
@@ -182,27 +183,33 @@ class FutureQuoteDao:
             name = item['contract_name']
             turnover = cls.number(payload.get('current_amount') or payload.get('amount') or payload.get('business_amount'))
             base_code = item['contract_code'].split('.', 1)[0]
-            sub_key = ''.join(char for char in base_code if char.isalpha()) if item['market_code'] == 'SHGE' else ''
-            key = (item['market_code'], item['product_code'], sub_key)
-            if scope == 'domestic' and cls._is_real_contract(item['contract_code'], name):
-                expiry = cls._parse_expiry(cls._expiry_for(expiry_map, item))
-                if expiry and expiry < today:
+            if select_real:
+                sub_key = ''.join(char for char in base_code if char.isalpha()) if item['market_code'] == 'SHGE' else ''
+                key = (item['market_code'], item['product_code'], sub_key)
+                if cls._is_real_contract(item['contract_code'], name):
+                    expiry = cls._parse_expiry(cls._expiry_for(expiry_map, item))
+                    if expiry and expiry < today:
+                        continue
+                    score = (cls.number(payload.get('business_amount')), turnover)
+                    if key not in actual_selected or score > actual_selected[key][0]:
+                        actual_selected[key] = (score, item)
                     continue
-                score = (cls.number(payload.get('business_amount')), turnover)
-                if key not in actual_selected or score > actual_selected[key][0]:
-                    actual_selected[key] = (score, item)
-                continue
+            else:
+                key = (item['market_code'], item['product_code'], ''.join(char for char in base_code if char.isalpha()))
             priority = 2 if '主力' in name or '888' in item['contract_code'] else 1 if '主连' in name or '连续' in name else 0
-            if key not in fallback_selected or (priority, turnover) > fallback_selected[key][0]:
-                fallback_selected[key] = ((priority, turnover), item)
-        merged = {key: entry[1] for key, entry in fallback_selected.items()}
-        merged.update({key: entry[1] for key, entry in actual_selected.items()})
-        rows = list(merged.values())
-        for row in rows:
-            expiry = cls._parse_expiry(cls._expiry_for(expiry_map, row))
-            row['last_trade_date'] = expiry.isoformat() if expiry else ''
-            row['delivery_days'] = (expiry - today).days if expiry else None
-            row['near_delivery'] = bool(expiry and 0 <= (expiry - today).days <= cls.NEAR_DELIVERY_DAYS)
+            if key not in main_selected or (priority, turnover) > main_selected[key][0]:
+                main_selected[key] = ((priority, turnover), item)
+        if select_real:
+            merged = {key: entry[1] for key, entry in main_selected.items()}
+            merged.update({key: entry[1] for key, entry in actual_selected.items()})
+            rows = list(merged.values())
+            for row in rows:
+                expiry = cls._parse_expiry(cls._expiry_for(expiry_map, row))
+                row['last_trade_date'] = expiry.isoformat() if expiry else ''
+                row['delivery_days'] = (expiry - today).days if expiry else None
+                row['near_delivery'] = bool(expiry and 0 <= (expiry - today).days <= cls.NEAR_DELIVERY_DAYS)
+        else:
+            rows = [entry[1] for entry in main_selected.values()]
         if live:
             # 本地库只提供品种目录；旧报价绝不进入当前列表。
             rows = cls._refresh(rows, discard_missing=True)

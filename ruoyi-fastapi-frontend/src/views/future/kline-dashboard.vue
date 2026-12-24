@@ -190,7 +190,7 @@ async function loadDailySignals() {
 async function loadQuotes() {
   try {
     const [response] = await Promise.all([
-      listFutureQuote({ scope: 'domestic', pageNum: 1, pageSize: 200 }),
+      listFutureQuote({ scope: 'domestic', contractMode: 'real', pageNum: 1, pageSize: 200 }),
       loadDailySignals()
     ])
     quotes.value = response.rows || response.data?.rows || []
